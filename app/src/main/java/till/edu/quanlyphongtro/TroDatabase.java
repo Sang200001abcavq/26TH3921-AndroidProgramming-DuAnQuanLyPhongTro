@@ -8,7 +8,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 
 public class TroDatabase extends SQLiteOpenHelper {
     public TroDatabase(Context context) {
-        super(context, "quan_ly_phong_tro.db", null, 6);
+        super(context, "quan_ly_phong_tro.db", null, 8);
     }
 
     @Override public void onCreate(SQLiteDatabase db) {
@@ -44,6 +44,135 @@ public class TroDatabase extends SQLiteOpenHelper {
         }
         if (oldVersion < 5) createMetadataTable(db);
         if (oldVersion < 6) migrateTenantGender(db);
+        if (oldVersion < 7) repairSampleInvoicesIfPresent(db);
+        if (oldVersion < 8) repairKnownNovemberSampleInvoices(db);
+    }
+
+    private void repairKnownNovemberSampleInvoices(SQLiteDatabase db) {
+        Cursor cursor = db.rawQuery(
+                "SELECT invoices._id, rooms.name, invoices.electricity, invoices.water, "
+                        + "invoices.total, rooms.rent FROM invoices "
+                        + "INNER JOIN rooms ON invoices.room_id=rooms._id "
+                        + "WHERE invoices.year=2026 AND invoices.month=11 "
+                        + "AND rooms.name IN ('Phòng 101','Phòng 103','Phòng 104')", null);
+        while (cursor.moveToNext()) {
+            String roomName = cursor.getString(1);
+            long electricityUsed = cursor.getLong(2);
+            long waterUsed = cursor.getLong(3);
+            long total = cursor.getLong(4);
+            long rent = cursor.getLong(5);
+            long electricityOld;
+            long electricityNew;
+            long waterOld;
+            long waterNew;
+            if ("Phòng 101".equals(roomName) && electricityUsed == 122
+                    && waterUsed == 7 && total == 3102000) {
+                electricityOld = 1078;
+                electricityNew = 1200;
+                waterOld = 78;
+                waterNew = 85;
+            } else if ("Phòng 103".equals(roomName) && electricityUsed == 86
+                    && waterUsed == 6 && total == 2761000) {
+                electricityOld = 1301;
+                electricityNew = 1387;
+                waterOld = 135;
+                waterNew = 141;
+            } else if ("Phòng 104".equals(roomName) && electricityUsed == 195
+                    && waterUsed == 13 && total == 3477500) {
+                electricityOld = 2763;
+                electricityNew = 2958;
+                waterOld = 178;
+                waterNew = 191;
+            } else {
+                continue;
+            }
+
+            long remainingFees = Math.max(0, total - rent
+                    - electricityUsed * 3500L - waterUsed * 15000L);
+            long trashFee = Math.min(20000L, remainingFees);
+            long internetFee = Math.min(50000L, remainingFees - trashFee);
+            long otherFee = remainingFees - trashFee - internetFee;
+            ContentValues values = new ContentValues();
+            values.put("electricity_old", electricityOld);
+            values.put("electricity_new", electricityNew);
+            values.put("water_old", waterOld);
+            values.put("water_new", waterNew);
+            values.put("rent", rent);
+            values.put("electricity_rate", 3500);
+            values.put("water_rate", 15000);
+            values.put("trash_fee", trashFee);
+            values.put("internet_fee", internetFee);
+            values.put("other_fee", otherFee);
+            db.update("invoices", values, "_id=?",
+                    new String[]{String.valueOf(cursor.getLong(0))});
+        }
+        cursor.close();
+    }
+
+    private void repairSampleInvoicesIfPresent(SQLiteDatabase db) {
+        Cursor marker = db.rawQuery(
+                "SELECT value FROM app_metadata WHERE key='report_sample_seeded'", null);
+        boolean isSample = marker.moveToFirst() && "sample_data".equals(marker.getString(0));
+        marker.close();
+        if (isSample) repairSampleInvoiceDetails(db);
+    }
+
+    private void repairSampleInvoiceDetails(SQLiteDatabase db) {
+        java.util.HashMap<String, Long> lastElectricity = new java.util.HashMap<>();
+        java.util.HashMap<String, Long> lastWater = new java.util.HashMap<>();
+        Cursor invoices = db.rawQuery(
+                "SELECT invoices._id, rooms.name, invoices.electricity, invoices.water, "
+                        + "invoices.total, rooms.rent FROM invoices "
+                        + "INNER JOIN rooms ON invoices.room_id=rooms._id "
+                        + "ORDER BY rooms.name, invoices.year, invoices.month", null);
+        while (invoices.moveToNext()) {
+            long invoiceId = invoices.getLong(0);
+            String roomName = invoices.getString(1);
+            long electricityUsed = invoices.getLong(2);
+            long waterUsed = invoices.getLong(3);
+            long total = invoices.getLong(4);
+            long rent = invoices.getLong(5);
+
+            long electricityOld = lastElectricity.containsKey(roomName)
+                    ? lastElectricity.get(roomName) : sampleBaseReading(roomName, true);
+            long waterOld = lastWater.containsKey(roomName)
+                    ? lastWater.get(roomName) : sampleBaseReading(roomName, false);
+            long electricityNew = electricityOld + electricityUsed;
+            long waterNew = waterOld + waterUsed;
+            lastElectricity.put(roomName, electricityNew);
+            lastWater.put(roomName, waterNew);
+
+            long remainingFees = Math.max(0, total - rent
+                    - electricityUsed * 3500L - waterUsed * 15000L);
+            long trashFee = Math.min(20000L, remainingFees);
+            long internetFee = Math.min(50000L, remainingFees - trashFee);
+            long otherFee = remainingFees - trashFee - internetFee;
+
+            ContentValues values = new ContentValues();
+            values.put("electricity_old", electricityOld);
+            values.put("electricity_new", electricityNew);
+            values.put("water_old", waterOld);
+            values.put("water_new", waterNew);
+            values.put("rent", rent);
+            values.put("electricity_rate", 3500);
+            values.put("water_rate", 15000);
+            values.put("trash_fee", trashFee);
+            values.put("internet_fee", internetFee);
+            values.put("other_fee", otherFee);
+            db.update("invoices", values, "_id=?",
+                    new String[]{String.valueOf(invoiceId)});
+        }
+        invoices.close();
+    }
+
+    private long sampleBaseReading(String roomName, boolean electricity) {
+        if ("Phòng 101".equals(roomName)) return electricity ? 892 : 70;
+        if ("Phòng 103".equals(roomName)) return electricity ? 1105 : 122;
+        if ("Phòng 104".equals(roomName)) return electricity ? 2410 : 151;
+        String digits = roomName.replaceAll("\\D", "");
+        int roomNumber = digits.isEmpty() ? 0 : Integer.parseInt(digits);
+        int roomSuffix = roomNumber % 100;
+        return electricity ? 1000L + roomSuffix * 37L : 60L + roomSuffix * 8L;
     }
 
     private void migrateTenantGender(SQLiteDatabase db) {
@@ -249,6 +378,7 @@ public class TroDatabase extends SQLiteOpenHelper {
                 v.put("paid", Integer.parseInt(row[6]));
                 db.insertWithOnConflict("invoices", null, v, SQLiteDatabase.CONFLICT_IGNORE);
             }
+            repairSampleInvoiceDetails(db);
             ContentValues markerValue = new ContentValues();
             markerValue.put("key", "report_sample_seeded");
             markerValue.put("value", "sample_data");
@@ -545,6 +675,14 @@ public class TroDatabase extends SQLiteOpenHelper {
     }
 
     public Cursor invoices(String roomName, String month, String status) {
+        int monthValue = 0;
+        if (month != null && !month.isEmpty() && !"Tất cả".equals(month)) {
+            try { monthValue = Integer.parseInt(month); } catch (NumberFormatException ignored) { }
+        }
+        return invoices(roomName, monthValue, 0, status);
+    }
+
+    public Cursor invoices(String roomName, int month, int year, String status) {
         StringBuilder sql = new StringBuilder(
                 "SELECT invoices._id,rooms.name,invoices.month,invoices.year,invoices.electricity,invoices.water,"
                         + "invoices.total,invoices.paid,invoices.electricity_old,invoices.electricity_new,"
@@ -555,13 +693,57 @@ public class TroDatabase extends SQLiteOpenHelper {
         if (roomName != null && !roomName.isEmpty() && !"Tất cả".equals(roomName)) {
             sql.append(" AND rooms.name=?"); args.add(roomName);
         }
-        if (month != null && !month.isEmpty() && !"Tất cả".equals(month)) {
-            sql.append(" AND invoices.month=?"); args.add(month);
+        if (month > 0) {
+            sql.append(" AND invoices.month=?"); args.add(String.valueOf(month));
+        }
+        if (year > 0) {
+            sql.append(" AND invoices.year=?"); args.add(String.valueOf(year));
         }
         if ("Đã thu".equals(status)) sql.append(" AND invoices.paid=1");
         else if ("Chưa thu".equals(status)) sql.append(" AND invoices.paid=0");
         sql.append(" ORDER BY invoices.year DESC,invoices.month DESC,rooms.name");
         return getReadableDatabase().rawQuery(sql.toString(), args.toArray(new String[0]));
+    }
+
+    public int[] latestInvoiceYearMonth() {
+        Cursor c = getReadableDatabase().rawQuery(
+                "SELECT year,month FROM invoices ORDER BY year DESC,month DESC LIMIT 1", null);
+        int[] result = null;
+        if (c.moveToFirst()) {
+            result = new int[]{c.getInt(0), c.getInt(1)};
+        }
+        c.close();
+        return result;
+    }
+
+    public int[] invoiceStatusCounts(String roomName, int month, int year) {
+        StringBuilder sql = new StringBuilder(
+                "SELECT COUNT(*), "
+                        + "COALESCE(SUM(CASE WHEN invoices.paid=0 THEN 1 ELSE 0 END),0), "
+                        + "COALESCE(SUM(CASE WHEN invoices.paid=1 THEN 1 ELSE 0 END),0) "
+                        + "FROM invoices INNER JOIN rooms ON invoices.room_id=rooms._id WHERE 1=1");
+        java.util.ArrayList<String> args = new java.util.ArrayList<>();
+        if (roomName != null && !roomName.isEmpty() && !"Tất cả".equals(roomName)) {
+            sql.append(" AND rooms.name=?");
+            args.add(roomName);
+        }
+        if (month > 0) {
+            sql.append(" AND invoices.month=?");
+            args.add(String.valueOf(month));
+        }
+        if (year > 0) {
+            sql.append(" AND invoices.year=?");
+            args.add(String.valueOf(year));
+        }
+        Cursor c = getReadableDatabase().rawQuery(sql.toString(), args.toArray(new String[0]));
+        int[] counts = new int[]{0, 0, 0};
+        if (c.moveToFirst()) {
+            counts[0] = c.getInt(0);
+            counts[1] = c.getInt(1);
+            counts[2] = c.getInt(2);
+        }
+        c.close();
+        return counts;
     }
 
     public long addInvoice(long roomId, int month, int year, long electricity, long water, long total) {

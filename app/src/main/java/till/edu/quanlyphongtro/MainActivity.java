@@ -50,8 +50,14 @@ public class MainActivity extends AppCompatActivity {
     private String roomSearch = "";
     private String tenantStatusFilter = "Đang ở";
     private String invoiceRoomFilter = "Tất cả";
-    private String invoiceMonthFilter = "Tất cả";
+    private int invoiceFilterMonth = 0;
+    private int invoiceFilterYear = 0;
+    private boolean invoiceAllMonths = false;
     private String invoiceStatusFilter = "Tất cả";
+    private android.widget.FrameLayout contentContainer;
+    private ScrollView mainScroll;
+    private int activeTab = TAB_HOME;
+    private Button invoiceFab;
     private java.util.HashSet<Long> tenantFilterIds;
 
     @Override
@@ -72,6 +78,10 @@ public class MainActivity extends AppCompatActivity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(0xFFF0F6FB);
         setContentView(root);
+        androidx.core.view.WindowInsetsControllerCompat insetsController =
+                WindowCompat.getInsetsController(getWindow(), root);
+        insetsController.setAppearanceLightStatusBars(true);
+        insetsController.setAppearanceLightNavigationBars(true);
         ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
             view.setPadding(0, bars.top, 0, bars.bottom);
@@ -159,10 +169,38 @@ public class MainActivity extends AppCompatActivity {
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(20), dp(12), dp(20), dp(12));
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.addView(content);
-        root.addView(scroll, new LinearLayout.LayoutParams(
+        mainScroll = new ScrollView(this);
+        mainScroll.setFillViewport(true);
+        mainScroll.addView(content);
+
+        contentContainer = new android.widget.FrameLayout(this);
+        contentContainer.addView(mainScroll, new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        invoiceFab = new Button(this);
+        invoiceFab.setText("+  Lập hóa đơn");
+        invoiceFab.setAllCaps(false);
+        invoiceFab.setTextSize(15);
+        invoiceFab.setTypeface(null, android.graphics.Typeface.BOLD);
+        invoiceFab.setTextColor(0xFFFFFFFF);
+        invoiceFab.setPadding(dp(22), dp(12), dp(24), dp(12));
+        invoiceFab.setMinHeight(dp(50));
+        invoiceFab.setMinimumHeight(dp(50));
+        android.graphics.drawable.GradientDrawable fabBg = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0xFFFF9800, 0xFFEF6C00});
+        fabBg.setCornerRadius(dp(26));
+        invoiceFab.setBackground(fabBg);
+        invoiceFab.setElevation(dp(7));
+        invoiceFab.setVisibility(android.view.View.GONE);
+        invoiceFab.setOnClickListener(v -> showCreateInvoice());
+        android.widget.FrameLayout.LayoutParams fabParams = new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM | Gravity.END);
+        fabParams.setMargins(0, 0, dp(16), dp(14));
+        contentContainer.addView(invoiceFab, fabParams);
+
+        root.addView(contentContainer, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
         bottomNavigation = new BottomNavigationView(this);
@@ -182,6 +220,8 @@ public class MainActivity extends AppCompatActivity {
                 new int[]{0xFF078F83, 0xFF7B8797});
         bottomNavigation.setItemIconTintList(navigationColors);
         bottomNavigation.setItemTextColor(navigationColors);
+        bottomNavigation.setItemActiveIndicatorColor(
+                android.content.res.ColorStateList.valueOf(0xFFC8ECE6));
         bottomNavigation.getMenu().findItem(TAB_HOME).setChecked(true);
         bottomNavigation.setOnItemSelectedListener(item -> {
             if (item.getItemId() == TAB_HOME) showHome();
@@ -390,6 +430,52 @@ public class MainActivity extends AppCompatActivity {
         if (bottomNavigation != null && bottomNavigation.getMenu().findItem(tabId) != null) {
             bottomNavigation.getMenu().findItem(tabId).setChecked(true);
         }
+        boolean tabChanged = activeTab != tabId;
+        activeTab = tabId;
+        boolean isInvoices = tabId == TAB_INVOICES;
+        boolean isTenants = tabId == TAB_TENANTS;
+        if (invoiceFab != null) {
+            invoiceFab.setVisibility(isInvoices || isTenants
+                    ? android.view.View.VISIBLE : android.view.View.GONE);
+            if (isInvoices) {
+                invoiceFab.setText("+  Lập hóa đơn");
+                invoiceFab.setContentDescription("Lập hóa đơn");
+                invoiceFab.setOnClickListener(v -> showCreateInvoice());
+            } else if (isTenants) {
+                invoiceFab.setText("+  Thêm người thuê mới");
+                invoiceFab.setContentDescription("Thêm người thuê mới");
+                invoiceFab.setOnClickListener(v -> showAddTenant());
+            }
+        }
+        if (contentContainer != null) {
+            if (isInvoices) {
+                contentContainer.setBackground(createInvoiceBackdropDrawable());
+            } else {
+                contentContainer.setBackground(null);
+            }
+        }
+        if (content != null) {
+            if (isInvoices) {
+                content.setPadding(dp(14), dp(10), dp(14), dp(84));
+            } else if (isTenants) {
+                content.setPadding(dp(20), dp(12), dp(20), dp(84));
+            } else {
+                content.setPadding(dp(20), dp(12), dp(20), dp(12));
+            }
+        }
+        if (tabChanged && mainScroll != null) {
+            mainScroll.post(() -> mainScroll.scrollTo(0, 0));
+        }
+    }
+
+    private void hideInvoiceFab() {
+        activeTab = 0;
+        if (invoiceFab != null) invoiceFab.setVisibility(android.view.View.GONE);
+        if (contentContainer != null) contentContainer.setBackground(null);
+        if (content != null) content.setPadding(dp(20), dp(12), dp(20), dp(12));
+        if (mainScroll != null) {
+            mainScroll.post(() -> mainScroll.scrollTo(0, 0));
+        }
     }
 
     private void addDashboardCell(LinearLayout row, String title, String subtitle, Runnable action) {
@@ -440,6 +526,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void showReminders() {
         content.removeAllViews();
+        hideInvoiceFab();
         addTitle("Nhắc việc");
         if (android.os.Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -493,6 +580,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void showStatistics() {
         content.removeAllViews();
+        hideInvoiceFab();
         java.util.Calendar now = java.util.Calendar.getInstance();
         int month = now.get(java.util.Calendar.MONTH) + 1;
         int year = now.get(java.util.Calendar.YEAR);
@@ -547,8 +635,14 @@ public class MainActivity extends AppCompatActivity {
         content.addView(item, params);
     }
 
+    private String formatNumber(long value) {
+        java.text.DecimalFormatSymbols symbols = new java.text.DecimalFormatSymbols(java.util.Locale.US);
+        symbols.setGroupingSeparator('.');
+        return new java.text.DecimalFormat("#,###", symbols).format(value);
+    }
+
     private String formatMoney(long value) {
-        return String.format(java.util.Locale.getDefault(), "%,d đ", value);
+        return formatNumber(value) + " đ";
     }
 
     private void showRooms() {
@@ -822,6 +916,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void showRoomDetails(long roomId) {
         content.removeAllViews();
+        hideInvoiceFab();
         addTitle("Chi tiết phòng");
         Cursor details = database.roomDetails(roomId);
         if (!details.moveToFirst()) {
@@ -858,7 +953,7 @@ public class MainActivity extends AppCompatActivity {
         content.addView(openInvoices);
         openInvoices.setOnClickListener(v -> {
             invoiceRoomFilter = roomName;
-            invoiceMonthFilter = "Tất cả";
+            invoiceAllMonths = true;
             invoiceStatusFilter = "Tất cả";
             showInvoices();
         });
@@ -871,54 +966,228 @@ public class MainActivity extends AppCompatActivity {
     private void showInvoices() {
         content.removeAllViews();
         selectBottomTab(TAB_INVOICES);
-        addTitle("Lịch sử hóa đơn");
+
+        if (invoiceFilterYear == 0) {
+            int[] latest = database.latestInvoiceYearMonth();
+            if (latest != null) {
+                invoiceFilterYear = latest[0];
+                invoiceFilterMonth = latest[1];
+            } else {
+                java.util.Calendar now = java.util.Calendar.getInstance();
+                invoiceFilterYear = now.get(java.util.Calendar.YEAR);
+                invoiceFilterMonth = now.get(java.util.Calendar.MONTH) + 1;
+            }
+        }
+
+        // Header: teal receipt icon + title + subtitle
+        LinearLayout headerBlock = new LinearLayout(this);
+        headerBlock.setOrientation(LinearLayout.HORIZONTAL);
+        headerBlock.setGravity(Gravity.CENTER_VERTICAL);
+        headerBlock.setPadding(dp(2), dp(2), dp(2), dp(12));
+
+        android.widget.ImageView receiptIcon = new android.widget.ImageView(this);
+        receiptIcon.setImageResource(R.drawable.ic_invoice_receipt);
+        headerBlock.addView(receiptIcon, new LinearLayout.LayoutParams(dp(44), dp(44)));
+
+        LinearLayout headerText = new LinearLayout(this);
+        headerText.setOrientation(LinearLayout.VERTICAL);
+        headerText.setPadding(dp(10), 0, 0, 0);
+
+        TextView screenTitle = new TextView(this);
+        screenTitle.setText("Lịch sử hóa đơn");
+        screenTitle.setTextSize(23);
+        screenTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+        screenTitle.setTextColor(0xFF182433);
+        headerText.addView(screenTitle);
+
+        TextView screenSubtitle = new TextView(this);
+        screenSubtitle.setText("Theo dõi hóa đơn tiền điện, nước...");
+        screenSubtitle.setTextSize(13);
+        screenSubtitle.setTextColor(0xFF5C6B7A);
+        headerText.addView(screenSubtitle, marginTopParams(dp(1)));
+
+        headerBlock.addView(headerText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        content.addView(headerBlock);
+
+        // Filter row 1: separate rounded pill cards for Month and Room
         java.util.ArrayList<String> roomOptions = new java.util.ArrayList<>();
         roomOptions.add("Tất cả");
         Cursor roomsForFilter = database.invoiceRooms();
         while (roomsForFilter.moveToNext()) roomOptions.add(roomsForFilter.getString(1));
         roomsForFilter.close();
-        Spinner roomFilterSpinner = new Spinner(this);
-        roomFilterSpinner.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, roomOptions));
-        roomFilterSpinner.setSelection(Math.max(0, roomOptions.indexOf(invoiceRoomFilter)));
-        content.addView(roomFilterSpinner);
-        String[] months = {"Tất cả","1","2","3","4","5","6","7","8","9","10","11","12"};
-        Spinner monthFilterSpinner = new Spinner(this);
-        monthFilterSpinner.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, months));
-        monthFilterSpinner.setSelection(java.util.Arrays.asList(months).indexOf(invoiceMonthFilter));
-        content.addView(monthFilterSpinner);
-        String[] statuses = {"Tất cả","Chưa thu","Đã thu"};
-        Spinner statusFilterSpinner = new Spinner(this);
-        statusFilterSpinner.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, statuses));
-        statusFilterSpinner.setSelection(java.util.Arrays.asList(statuses).indexOf(invoiceStatusFilter));
-        content.addView(statusFilterSpinner);
-        android.widget.AdapterView.OnItemSelectedListener filterListener = new android.widget.AdapterView.OnItemSelectedListener() {
-            @Override public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int position, long id) {
-                String roomValue = roomOptions.get(roomFilterSpinner.getSelectedItemPosition());
-                String monthValue = months[monthFilterSpinner.getSelectedItemPosition()];
-                String statusValue = statuses[statusFilterSpinner.getSelectedItemPosition()];
-                if (!roomValue.equals(invoiceRoomFilter) || !monthValue.equals(invoiceMonthFilter)
-                        || !statusValue.equals(invoiceStatusFilter)) {
-                    invoiceRoomFilter = roomValue; invoiceMonthFilter = monthValue; invoiceStatusFilter = statusValue;
-                    showInvoices();
-                }
-            }
-            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { }
-        };
-        roomFilterSpinner.setOnItemSelectedListener(filterListener);
-        monthFilterSpinner.setOnItemSelectedListener(filterListener);
-        statusFilterSpinner.setOnItemSelectedListener(filterListener);
-        Button create = new Button(this);
-        create.setText("Lập hóa đơn tháng");
-        content.addView(create);
-        create.setOnClickListener(v -> showCreateInvoice());
 
-        Cursor cursor = database.invoices(invoiceRoomFilter, invoiceMonthFilter, invoiceStatusFilter);
+        LinearLayout topFilterRow = new LinearLayout(this);
+        topFilterRow.setOrientation(LinearLayout.HORIZONTAL);
+        topFilterRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        // Month selector pill card
+        LinearLayout monthBox = new LinearLayout(this);
+        monthBox.setOrientation(LinearLayout.HORIZONTAL);
+        monthBox.setGravity(Gravity.CENTER_VERTICAL);
+        monthBox.setPadding(dp(4), 0, dp(4), 0);
+        android.graphics.drawable.GradientDrawable monthBoxBg = new android.graphics.drawable.GradientDrawable();
+        monthBoxBg.setColor(0xFFFFFFFF);
+        monthBoxBg.setCornerRadius(dp(24));
+        monthBoxBg.setStroke(dp(1), 0xFFE0EDEB);
+        monthBox.setBackground(monthBoxBg);
+        monthBox.setElevation(dp(3));
+
+        android.widget.ImageView prevMonth = new android.widget.ImageView(this);
+        prevMonth.setImageResource(R.drawable.ic_chevron_left);
+        prevMonth.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
+        prevMonth.setPadding(dp(4), dp(12), dp(2), dp(12));
+        prevMonth.setContentDescription("Tháng trước");
+        prevMonth.setOnClickListener(v -> {
+            if (invoiceAllMonths) {
+                invoiceAllMonths = false;
+            } else if (invoiceFilterMonth <= 1) {
+                invoiceFilterMonth = 12;
+                invoiceFilterYear--;
+            } else {
+                invoiceFilterMonth--;
+            }
+            showInvoices();
+        });
+        monthBox.addView(prevMonth, new LinearLayout.LayoutParams(dp(26), ViewGroup.LayoutParams.MATCH_PARENT));
+
+        LinearLayout monthCenter = new LinearLayout(this);
+        monthCenter.setOrientation(LinearLayout.HORIZONTAL);
+        monthCenter.setGravity(Gravity.CENTER);
+        android.widget.ImageView calIcon = new android.widget.ImageView(this);
+        calIcon.setImageResource(R.drawable.ic_calendar_teal);
+        monthCenter.addView(calIcon, new LinearLayout.LayoutParams(dp(16), dp(16)));
+
+        TextView monthLabel = new TextView(this);
+        monthLabel.setText(invoiceAllMonths
+                ? "Tất cả tháng"
+                : ("Tháng " + invoiceFilterMonth + "/" + invoiceFilterYear));
+        monthLabel.setTextSize(14);
+        monthLabel.setTypeface(null, android.graphics.Typeface.BOLD);
+        monthLabel.setTextColor(0xFF182433);
+        monthLabel.setSingleLine(true);
+        monthLabel.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams monthTextParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        monthTextParams.leftMargin = dp(5);
+        monthCenter.addView(monthLabel, monthTextParams);
+        monthCenter.setOnClickListener(v -> {
+            invoiceAllMonths = !invoiceAllMonths;
+            showInvoices();
+        });
+        monthBox.addView(monthCenter, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
+
+        android.widget.ImageView nextMonth = new android.widget.ImageView(this);
+        nextMonth.setImageResource(R.drawable.ic_chevron_right);
+        nextMonth.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
+        nextMonth.setPadding(dp(2), dp(12), dp(4), dp(12));
+        nextMonth.setContentDescription("Tháng sau");
+        nextMonth.setOnClickListener(v -> {
+            if (invoiceAllMonths) {
+                invoiceAllMonths = false;
+            } else if (invoiceFilterMonth >= 12) {
+                invoiceFilterMonth = 1;
+                invoiceFilterYear++;
+            } else {
+                invoiceFilterMonth++;
+            }
+            showInvoices();
+        });
+        monthBox.addView(nextMonth, new LinearLayout.LayoutParams(dp(26), ViewGroup.LayoutParams.MATCH_PARENT));
+
+        LinearLayout.LayoutParams monthBoxParams = new LinearLayout.LayoutParams(0, dp(48), 1.38f);
+        monthBoxParams.rightMargin = dp(8);
+        topFilterRow.addView(monthBox, monthBoxParams);
+
+        // Room selector pill card
+        LinearLayout roomBox = new LinearLayout(this);
+        roomBox.setOrientation(LinearLayout.HORIZONTAL);
+        roomBox.setGravity(Gravity.CENTER_VERTICAL);
+        roomBox.setPadding(dp(7), dp(4), dp(9), dp(4));
+        android.graphics.drawable.GradientDrawable roomBoxBg = new android.graphics.drawable.GradientDrawable();
+        roomBoxBg.setColor(0xFFFFFFFF);
+        roomBoxBg.setCornerRadius(dp(24));
+        roomBoxBg.setStroke(dp(1), 0xFFE0EDEB);
+        roomBox.setBackground(roomBoxBg);
+        roomBox.setElevation(dp(3));
+
+        android.widget.FrameLayout roomIconCircle = new android.widget.FrameLayout(this);
+        android.graphics.drawable.GradientDrawable circleBg = new android.graphics.drawable.GradientDrawable();
+        circleBg.setColor(0xFFDFF3F0);
+        circleBg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        roomIconCircle.setBackground(circleBg);
+        android.widget.ImageView roomIcon = new android.widget.ImageView(this);
+        roomIcon.setImageResource(R.drawable.ic_home_badge);
+        android.widget.FrameLayout.LayoutParams roomIconParams = new android.widget.FrameLayout.LayoutParams(
+                dp(18), dp(18), Gravity.CENTER);
+        roomIconCircle.addView(roomIcon, roomIconParams);
+        roomBox.addView(roomIconCircle, new LinearLayout.LayoutParams(dp(34), dp(34)));
+
+        LinearLayout roomTextCol = new LinearLayout(this);
+        roomTextCol.setOrientation(LinearLayout.VERTICAL);
+        roomTextCol.setPadding(dp(7), 0, dp(2), 0);
+        TextView roomCaption = new TextView(this);
+        roomCaption.setText("Phòng");
+        roomCaption.setTextSize(10.5f);
+        roomCaption.setTextColor(0xFF5C6B7A);
+        roomTextCol.addView(roomCaption);
+
+        TextView roomValueView = new TextView(this);
+        roomValueView.setText(invoiceRoomFilter);
+        roomValueView.setTextSize(13.5f);
+        roomValueView.setTypeface(null, android.graphics.Typeface.BOLD);
+        roomValueView.setTextColor(0xFF182433);
+        roomValueView.setSingleLine(true);
+        roomValueView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        roomTextCol.addView(roomValueView);
+        roomBox.addView(roomTextCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
+        android.widget.ImageView roomArrow = new android.widget.ImageView(this);
+        roomArrow.setImageResource(R.drawable.ic_chevron_down);
+        roomBox.addView(roomArrow, new LinearLayout.LayoutParams(dp(16), dp(16)));
+
+        roomBox.setOnClickListener(v -> {
+            PopupMenu menu = new PopupMenu(this, roomBox);
+            for (String opt : roomOptions) {
+                menu.getMenu().add(opt).setOnMenuItemClickListener(item -> {
+                    if (!opt.equals(invoiceRoomFilter)) {
+                        invoiceRoomFilter = opt;
+                        showInvoices();
+                    }
+                    return true;
+                });
+            }
+            menu.show();
+        });
+        topFilterRow.addView(roomBox, new LinearLayout.LayoutParams(0, dp(48), 1f));
+        content.addView(topFilterRow);
+
+        // Filter row 2: status pill chips with live invoice counts and icons
+        int filterMonthParam = invoiceAllMonths ? 0 : invoiceFilterMonth;
+        int filterYearParam = invoiceAllMonths ? 0 : invoiceFilterYear;
+        int[] counts = database.invoiceStatusCounts(invoiceRoomFilter, filterMonthParam, filterYearParam);
+
+        LinearLayout statusRow = new LinearLayout(this);
+        statusRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams statusRowParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        statusRowParams.topMargin = dp(12);
+        statusRowParams.bottomMargin = dp(2);
+        addInvoiceStatusChip(statusRow, "Tất cả", counts[0], R.drawable.ic_list_chip, false);
+        addInvoiceStatusChip(statusRow, "Chưa thu", counts[1], R.drawable.ic_bolt, false);
+        addInvoiceStatusChip(statusRow, "Đã thu", counts[2], R.drawable.ic_check_circle, true);
+        content.addView(statusRow, statusRowParams);
+
+        Cursor cursor = database.invoices(
+                invoiceRoomFilter, filterMonthParam, filterYearParam, invoiceStatusFilter);
         boolean found = false;
         while (cursor.moveToNext()) {
             found = true;
             long invoiceId = cursor.getLong(0);
+            String roomName = cursor.getString(1);
             int invoiceMonth = cursor.getInt(2);
             int invoiceYear = cursor.getInt(3);
+            long invoiceTotal = cursor.getLong(6);
+            boolean isPaid = cursor.getInt(7) == 1;
             long invoiceElectricityOld = cursor.getLong(8);
             long invoiceElectricityNew = cursor.getLong(9);
             long invoiceWaterOld = cursor.getLong(10);
@@ -930,92 +1199,532 @@ public class MainActivity extends AppCompatActivity {
             long invoiceInternet = cursor.getLong(16);
             long invoiceOther = cursor.getLong(17);
             String paidDate = cursor.getString(18);
-            long invoiceTotal = cursor.getLong(6);
+            long electricUsed = invoiceElectricityNew - invoiceElectricityOld;
+            long waterUsed = invoiceWaterNew - invoiceWaterOld;
+            boolean canEditOrDelete = !isPaid && database.isLatestUnpaidInvoice(invoiceId);
+
             String costDetails = invoiceRent > 0
                     ? "\nTiền phòng: " + formatMoney(invoiceRent)
-                    + "\nTiền điện: " + formatMoney((invoiceElectricityNew-invoiceElectricityOld)*invoiceElectricityRate)
-                    + "\nTiền nước: " + formatMoney((invoiceWaterNew-invoiceWaterOld)*invoiceWaterRate)
-                    + "\nPhí rác/internet/khác: " + formatMoney(invoiceTrash+invoiceInternet+invoiceOther)
-                    : "\\nChi tiết giá chưa được lưu cho hóa đơn cũ";
-            TextView row = new TextView(this);
-            row.setText(cursor.getString(1) + " — " + cursor.getInt(2) + "/" + cursor.getInt(3)
-                    + "\nĐiện: " + invoiceElectricityOld + " → " + invoiceElectricityNew + " kWh"
-                    + "\nNước: " + invoiceWaterOld + " → " + invoiceWaterNew + " m³"
+                    + "\nTiền điện: " + formatMoney(electricUsed * invoiceElectricityRate)
+                    + "\nTiền nước: " + formatMoney(waterUsed * invoiceWaterRate)
+                    + "\nPhí rác/internet/khác: " + formatMoney(invoiceTrash + invoiceInternet + invoiceOther)
+                    : "\nChi tiết giá chưa được lưu cho hóa đơn cũ";
+            String detailMessage = roomName + " — " + invoiceMonth + "/" + invoiceYear
+                    + "\nĐiện: " + formatNumber(invoiceElectricityOld) + " → " + formatNumber(invoiceElectricityNew) + " (" + electricUsed + " kWh)"
+                    + "\nNước: " + formatNumber(invoiceWaterOld) + " → " + formatNumber(invoiceWaterNew) + " (" + waterUsed + " m³)"
                     + costDetails
-                    + "\nTổng: " + formatMoney(invoiceTotal)
-                    + "\nTrạng thái: " + (cursor.getInt(7) == 1 ? "Đã thu" + (paidDate == null ? "" : " ngày " + paidDate) : "Chưa thu"));
-            row.setTextSize(16);
-            row.setPadding(dp(16), dp(14), dp(16), dp(14));
-            styleListCard(row);
-            row.setOnClickListener(v -> new androidx.appcompat.app.AlertDialog.Builder(this)
-                    .setTitle("Hóa đơn " + invoiceMonth + "/" + invoiceYear)
-                    .setMessage(row.getText())
-                    .setPositiveButton("Đóng", null)
-                    .show());
-            Button share = new Button(this);
-            share.setText("Chia sẻ hóa đơn");
-            content.addView(share);
-            String shareText = "HÓA ĐƠN TIỀN PHÒNG\nPhòng: " + cursor.getString(1)
-                    + "\nKỳ: " + cursor.getInt(2) + "/" + cursor.getInt(3)
-                    + "\nĐiện: " + invoiceElectricityOld + " → " + invoiceElectricityNew + " kWh"
-                    + "\nNước: " + invoiceWaterOld + " → " + invoiceWaterNew + " m³"
+                    + "\nTổng cộng: " + formatMoney(invoiceTotal)
+                    + "\nTrạng thái: " + (isPaid
+                    ? "Đã thu" + (paidDate == null ? "" : " ngày " + formatPaidDate(paidDate)) : "Chưa thu");
+            String shareText = "HÓA ĐƠN TIỀN PHÒNG\nPhòng: " + roomName
+                    + "\nKỳ: " + invoiceMonth + "/" + invoiceYear
+                    + "\nĐiện: " + formatNumber(invoiceElectricityOld) + " → " + formatNumber(invoiceElectricityNew) + " (" + electricUsed + " kWh)"
+                    + "\nNước: " + formatNumber(invoiceWaterOld) + " → " + formatNumber(invoiceWaterNew) + " (" + waterUsed + " m³)"
                     + costDetails
                     + "\nTổng tiền: " + formatMoney(invoiceTotal)
-                    + "\nTrạng thái: " + (cursor.getInt(7) == 1
-                    ? "Đã thu" + (paidDate == null ? "" : " ngày " + paidDate) : "Chưa thu");
-            share.setOnClickListener(v -> {
-                android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_SEND);
-                intent.setType("text/plain");
-                intent.putExtra(android.content.Intent.EXTRA_TEXT, shareText);
-                startActivity(android.content.Intent.createChooser(intent, "Chia sẻ hóa đơn"));
-            });
-            if (cursor.getInt(7) == 0) {
-                Button paid = new Button(this);
-                paid.setText("Đánh dấu đã thu");
-                content.addView(paid);
-                paid.setOnClickListener(v -> new androidx.appcompat.app.AlertDialog.Builder(this)
-                        .setTitle("Xác nhận thu tiền")
-                        .setMessage("Đánh dấu hóa đơn là đã thu hôm nay?")
-                        .setNegativeButton("Hủy", null)
-                        .setPositiveButton("Đã thu", (dialog, which) -> {
-                            database.markInvoicePaid(invoiceId);
-                            showInvoices();
-                        }).show());
-                if (database.isLatestUnpaidInvoice(invoiceId)) {
-                    Button edit = new Button(this);
-                    edit.setText("Sửa hóa đơn");
-                    content.addView(edit);
-                    edit.setOnClickListener(v -> showEditInvoice(invoiceId, invoiceElectricityOld,
-                            invoiceElectricityNew, invoiceWaterOld, invoiceWaterNew, invoiceOther,
-                            invoiceRent, invoiceElectricityRate, invoiceWaterRate, invoiceTrash, invoiceInternet));
-                    Button delete = new Button(this);
-                    delete.setText("Xóa hóa đơn");
-                    content.addView(delete);
-                    delete.setOnClickListener(v -> new androidx.appcompat.app.AlertDialog.Builder(this)
-                            .setTitle("Xóa hóa đơn")
-                            .setMessage("Chỉ xóa hóa đơn chưa thu mới nhất của phòng.")
-                            .setNegativeButton("Hủy", null)
-                            .setPositiveButton("Xóa", (dialog, which) -> {
-                                database.deleteInvoice(invoiceId);
-                                showInvoices();
-                            }).show());
-                }
-            } else {
-                Button undoPaid = new Button(this);
-                undoPaid.setText("Hủy thu tiền");
-                content.addView(undoPaid);
-                undoPaid.setOnClickListener(v -> new androidx.appcompat.app.AlertDialog.Builder(this)
+                    + "\nTrạng thái: " + (isPaid
+                    ? "Đã thu" + (paidDate == null ? "" : " ngày " + formatPaidDate(paidDate)) : "Chưa thu");
+
+            Runnable openDetail = () -> showInvoiceDetailDialog(
+                    invoiceId, invoiceMonth, invoiceYear, detailMessage, shareText, isPaid, canEditOrDelete,
+                    invoiceElectricityOld, invoiceElectricityNew, invoiceWaterOld, invoiceWaterNew,
+                    invoiceOther, invoiceRent, invoiceElectricityRate, invoiceWaterRate,
+                    invoiceTrash, invoiceInternet);
+
+            Runnable confirmMarkPaid = () -> new androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setTitle("Xác nhận thu tiền")
+                    .setMessage("Đánh dấu hóa đơn là đã thu hôm nay?")
+                    .setNegativeButton("Hủy", null)
+                    .setPositiveButton("Đã thu", (dialog, which) -> {
+                        database.markInvoicePaid(invoiceId);
+                        showInvoices();
+                    }).show();
+
+            // Card container with rounded corners clipped cleanly for tinted footer bar
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            android.graphics.drawable.GradientDrawable cardBg = new android.graphics.drawable.GradientDrawable();
+            cardBg.setColor(0xFFFFFFFF);
+            cardBg.setCornerRadius(dp(18));
+            cardBg.setStroke(dp(1), 0xFFE2EEEC);
+            card.setBackground(cardBg);
+            card.setElevation(dp(3));
+            card.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
+            card.setClipToOutline(true);
+
+            LinearLayout cardBody = new LinearLayout(this);
+            cardBody.setOrientation(LinearLayout.VERTICAL);
+            cardBody.setPadding(dp(12), dp(12), dp(12), dp(10));
+
+            // Section 1: room thumbnail, room name + period, status pill
+            LinearLayout roomHeader = new LinearLayout(this);
+            roomHeader.setOrientation(LinearLayout.HORIZONTAL);
+            roomHeader.setGravity(Gravity.CENTER_VERTICAL);
+
+            android.widget.ImageView roomThumb = new android.widget.ImageView(this);
+            roomThumb.setImageResource(R.drawable.img_room_house);
+            roomThumb.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            android.graphics.drawable.GradientDrawable thumbBg = new android.graphics.drawable.GradientDrawable();
+            thumbBg.setColor(0xFFDFF2FA);
+            thumbBg.setCornerRadius(dp(14));
+            roomThumb.setBackground(thumbBg);
+            roomThumb.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
+            roomThumb.setClipToOutline(true);
+            roomHeader.addView(roomThumb, new LinearLayout.LayoutParams(dp(52), dp(52)));
+
+            LinearLayout roomMeta = new LinearLayout(this);
+            roomMeta.setOrientation(LinearLayout.VERTICAL);
+            roomMeta.setPadding(dp(12), 0, dp(8), 0);
+
+            TextView titleView = new TextView(this);
+            titleView.setText(roomName);
+            titleView.setTextSize(17.5f);
+            titleView.setTypeface(null, android.graphics.Typeface.BOLD);
+            titleView.setTextColor(0xFF182433);
+            titleView.setSingleLine(true);
+            titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            roomMeta.addView(titleView);
+
+            LinearLayout periodRow = new LinearLayout(this);
+            periodRow.setOrientation(LinearLayout.HORIZONTAL);
+            periodRow.setGravity(Gravity.CENTER_VERTICAL);
+            android.widget.ImageView periodCal = new android.widget.ImageView(this);
+            periodCal.setImageResource(R.drawable.ic_calendar_teal);
+            periodRow.addView(periodCal, new LinearLayout.LayoutParams(dp(13), dp(13)));
+            TextView periodText = new TextView(this);
+            periodText.setText(invoiceMonth + "/" + invoiceYear);
+            periodText.setTextSize(13);
+            periodText.setTextColor(0xFF5C6B7A);
+            LinearLayout.LayoutParams periodTextParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            periodTextParams.leftMargin = dp(5);
+            periodRow.addView(periodText, periodTextParams);
+            roomMeta.addView(periodRow, marginTopParams(dp(3)));
+
+            roomHeader.addView(roomMeta, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
+            // Status pill badge with icon
+            LinearLayout statusBadge = new LinearLayout(this);
+            statusBadge.setOrientation(LinearLayout.HORIZONTAL);
+            statusBadge.setGravity(Gravity.CENTER_VERTICAL);
+            statusBadge.setPadding(dp(9), dp(5), dp(11), dp(5));
+            android.graphics.drawable.GradientDrawable badgeBg = new android.graphics.drawable.GradientDrawable();
+            badgeBg.setColor(isPaid ? 0xFFE3F5E7 : 0xFFFFF0DC);
+            badgeBg.setCornerRadius(dp(14));
+            statusBadge.setBackground(badgeBg);
+
+            android.widget.ImageView badgeIcon = new android.widget.ImageView(this);
+            badgeIcon.setImageResource(isPaid ? R.drawable.ic_check_circle : R.drawable.ic_clock_circle);
+            badgeIcon.setColorFilter(isPaid ? 0xFF2E7D32 : 0xFFE65100);
+            statusBadge.addView(badgeIcon, new LinearLayout.LayoutParams(dp(14), dp(14)));
+
+            TextView badgeLabel = new TextView(this);
+            badgeLabel.setText(isPaid ? "Đã thu" : "Chưa thu");
+            badgeLabel.setTextSize(12);
+            badgeLabel.setTypeface(null, android.graphics.Typeface.BOLD);
+            badgeLabel.setTextColor(isPaid ? 0xFF237830 : 0xFFD85A00);
+            LinearLayout.LayoutParams badgeLabelParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            badgeLabelParams.leftMargin = dp(4);
+            statusBadge.addView(badgeLabel, badgeLabelParams);
+            roomHeader.addView(statusBadge);
+            cardBody.addView(roomHeader);
+
+            cardBody.addView(createHairlineDivider(dp(10), dp(8)));
+
+            // Section 2: full-width electricity & water readings (spacious & exact)
+            cardBody.addView(createInvoiceMeterRow(
+                    R.drawable.ic_bolt, 0xFF2E9B45, "Điện",
+                    invoiceElectricityOld, invoiceElectricityNew, electricUsed + " kWh"));
+            cardBody.addView(createInvoiceMeterRow(
+                    R.drawable.ic_water_drop, 0xFF1E88E5, "Nước",
+                    invoiceWaterOld, invoiceWaterNew, waterUsed + " m³"),
+                    marginTopParams(dp(5)));
+
+            cardBody.addView(createHairlineDivider(dp(8), dp(8)));
+
+            // Section 3: total amount
+            LinearLayout totalRow = new LinearLayout(this);
+            totalRow.setOrientation(LinearLayout.HORIZONTAL);
+            totalRow.setGravity(Gravity.CENTER_VERTICAL);
+            TextView totalLabel = new TextView(this);
+            totalLabel.setText("Tổng cộng");
+            totalLabel.setTextSize(13.5f);
+            totalLabel.setTextColor(0xFF5C6B7A);
+            totalRow.addView(totalLabel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
+            TextView totalValue = new TextView(this);
+            totalValue.setText(formatMoney(invoiceTotal));
+            totalValue.setTextSize(20);
+            totalValue.setTypeface(null, android.graphics.Typeface.BOLD);
+            totalValue.setTextColor(0xFF00796B);
+            totalValue.setFontFeatureSettings("tnum");
+            totalRow.addView(totalValue);
+            cardBody.addView(totalRow);
+
+            card.addView(cardBody);
+
+            // Section 4: full-bleed tinted footer bar with paid date & action pills
+            LinearLayout footerBar = new LinearLayout(this);
+            footerBar.setOrientation(LinearLayout.HORIZONTAL);
+            footerBar.setGravity(Gravity.CENTER_VERTICAL);
+            footerBar.setBackgroundColor(isPaid ? 0xFFEEF7F5 : 0xFFFFF6EB);
+            footerBar.setPadding(dp(12), dp(8), dp(12), dp(8));
+
+            LinearLayout footerInfo = new LinearLayout(this);
+            footerInfo.setOrientation(LinearLayout.HORIZONTAL);
+            footerInfo.setGravity(Gravity.CENTER_VERTICAL);
+            android.widget.ImageView footerIcon = new android.widget.ImageView(this);
+            footerIcon.setImageResource(isPaid ? R.drawable.ic_calendar_check : R.drawable.ic_clock_circle);
+            if (!isPaid) footerIcon.setColorFilter(0xFFE65100);
+            footerInfo.addView(footerIcon, new LinearLayout.LayoutParams(dp(15), dp(15)));
+
+            TextView footerText = new TextView(this);
+            footerText.setText(isPaid
+                    ? (paidDate != null && !paidDate.isEmpty() ? "Thu ngày " + formatPaidDate(paidDate) : "Đã thu tiền")
+                    : "Chưa thu");
+            footerText.setTextSize(12.5f);
+            footerText.setTypeface(null, isPaid ? android.graphics.Typeface.NORMAL : android.graphics.Typeface.BOLD);
+            footerText.setTextColor(isPaid ? 0xFF2C4340 : 0xFFC95B00);
+            footerText.setSingleLine(true);
+            footerText.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams footerTextParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            footerTextParams.leftMargin = dp(6);
+            footerInfo.addView(footerText, footerTextParams);
+            footerBar.addView(footerInfo, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
+            LinearLayout detailBtn = createInvoiceActionPill(
+                    "Chi tiết", R.drawable.ic_eye, 0xFF00796B, 0xFFFFFFFF, 0xFF00897B);
+            detailBtn.setOnClickListener(v -> openDetail.run());
+            footerBar.addView(detailBtn);
+
+            if (!isPaid) {
+                LinearLayout markPaidBtn = createInvoiceActionPill(
+                        "Đã thu", R.drawable.ic_check_circle, 0xFFFFFFFF, 0xFF00796B, 0xFF00796B);
+                LinearLayout.LayoutParams paidBtnParams = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                paidBtnParams.leftMargin = dp(6);
+                markPaidBtn.setOnClickListener(v -> confirmMarkPaid.run());
+                footerBar.addView(markPaidBtn, paidBtnParams);
+            }
+
+            card.addView(footerBar, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            card.setOnClickListener(v -> openDetail.run());
+
+            LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            cardParams.topMargin = dp(12);
+            content.addView(card, cardParams);
+        }
+        cursor.close();
+        if (!found) {
+            TextView empty = new TextView(this);
+            empty.setText("Không có hóa đơn phù hợp bộ lọc.");
+            empty.setTextSize(15);
+            empty.setTextColor(0xFF5C6B7A);
+            empty.setGravity(Gravity.CENTER);
+            empty.setPadding(dp(12), dp(28), dp(12), dp(28));
+            content.addView(empty);
+        }
+    }
+
+    private void showInvoiceDetailDialog(long invoiceId, int invoiceMonth, int invoiceYear,
+                                         String detailMessage, String shareText,
+                                         boolean isPaid, boolean canEditOrDelete,
+                                         long electricityOld, long electricityNew,
+                                         long waterOld, long waterNew, long other,
+                                         long rent, long electricityRate, long waterRate,
+                                         long trash, long internet) {
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(22), dp(8), dp(22), dp(4));
+
+        TextView msg = new TextView(this);
+        msg.setText(detailMessage);
+        msg.setTextSize(15);
+        msg.setTextColor(0xFF20283A);
+        msg.setLineSpacing(dp(4), 1f);
+        body.addView(msg);
+
+        androidx.appcompat.app.AlertDialog dialog = new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Hóa đơn " + invoiceMonth + "/" + invoiceYear)
+                .setView(body)
+                .setPositiveButton("Đóng", null)
+                .setNeutralButton("Chia sẻ", (d, w) -> {
+                    android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_SEND);
+                    intent.setType("text/plain");
+                    intent.putExtra(android.content.Intent.EXTRA_TEXT, shareText);
+                    startActivity(android.content.Intent.createChooser(intent, "Chia sẻ hóa đơn"));
+                })
+                .create();
+
+        if (isPaid) {
+            Button undoPaid = new Button(this);
+            undoPaid.setText("Hủy thu tiền");
+            undoPaid.setAllCaps(false);
+            undoPaid.setTextSize(14);
+            undoPaid.setTypeface(null, android.graphics.Typeface.BOLD);
+            undoPaid.setTextColor(0xFFD84315);
+            android.graphics.drawable.GradientDrawable undoBg = new android.graphics.drawable.GradientDrawable();
+            undoBg.setColor(0xFFFFF1EB);
+            undoBg.setCornerRadius(dp(12));
+            undoBg.setStroke(dp(1), 0xFFFFCBB6);
+            undoPaid.setBackground(undoBg);
+            undoPaid.setOnClickListener(v -> {
+                dialog.dismiss();
+                new androidx.appcompat.app.AlertDialog.Builder(this)
                         .setTitle("Hủy ghi nhận thu tiền")
                         .setMessage("Đưa hóa đơn về trạng thái chưa thu?")
                         .setNegativeButton("Giữ nguyên", null)
-                        .setPositiveButton("Hủy thu", (dialog, which) -> {
+                        .setPositiveButton("Hủy thu", (d, w) -> {
                             database.unmarkInvoicePaid(invoiceId);
                             showInvoices();
-                        }).show());
-            }
+                        }).show();
+            });
+            body.addView(undoPaid, marginTopParams(dp(16)));
+        } else if (canEditOrDelete) {
+            LinearLayout editDeleteRow = new LinearLayout(this);
+            editDeleteRow.setOrientation(LinearLayout.HORIZONTAL);
+
+            Button editBtn = new Button(this);
+            editBtn.setText("Sửa hóa đơn");
+            editBtn.setAllCaps(false);
+            editBtn.setTextSize(14);
+            editBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            editBtn.setTextColor(0xFF00796B);
+            android.graphics.drawable.GradientDrawable editBg = new android.graphics.drawable.GradientDrawable();
+            editBg.setColor(0xFFE6F4F2);
+            editBg.setCornerRadius(dp(12));
+            editBtn.setBackground(editBg);
+            editBtn.setOnClickListener(v -> {
+                dialog.dismiss();
+                showEditInvoice(invoiceId, electricityOld, electricityNew, waterOld, waterNew,
+                        other, rent, electricityRate, waterRate, trash, internet);
+            });
+            LinearLayout.LayoutParams editParams = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+            editParams.rightMargin = dp(8);
+            editDeleteRow.addView(editBtn, editParams);
+
+            Button deleteBtn = new Button(this);
+            deleteBtn.setText("Xóa hóa đơn");
+            deleteBtn.setAllCaps(false);
+            deleteBtn.setTextSize(14);
+            deleteBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+            deleteBtn.setTextColor(0xFFC62828);
+            android.graphics.drawable.GradientDrawable delBg = new android.graphics.drawable.GradientDrawable();
+            delBg.setColor(0xFFFFEBEE);
+            delBg.setCornerRadius(dp(12));
+            deleteBtn.setBackground(delBg);
+            deleteBtn.setOnClickListener(v -> {
+                dialog.dismiss();
+                new androidx.appcompat.app.AlertDialog.Builder(this)
+                        .setTitle("Xóa hóa đơn")
+                        .setMessage("Chỉ xóa hóa đơn chưa thu mới nhất của phòng.")
+                        .setNegativeButton("Hủy", null)
+                        .setPositiveButton("Xóa", (d, w) -> {
+                            database.deleteInvoice(invoiceId);
+                            showInvoices();
+                        }).show();
+            });
+            editDeleteRow.addView(deleteBtn, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            body.addView(editDeleteRow, marginTopParams(dp(16)));
         }
-        cursor.close();
-        if (!found) addMessage("Chưa có hóa đơn.");
+
+        dialog.show();
+    }
+
+    private void addInvoiceStatusChip(LinearLayout row, String label, int count,
+                                      int iconRes, boolean isLast) {
+        boolean selected = label.equals(invoiceStatusFilter);
+        LinearLayout chip = new LinearLayout(this);
+        chip.setOrientation(LinearLayout.HORIZONTAL);
+        chip.setGravity(Gravity.CENTER);
+        chip.setPadding(dp(8), 0, dp(8), 0);
+
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(selected ? 0xFF00897B : 0xFFFFFFFF);
+        bg.setCornerRadius(dp(19));
+        if (!selected) bg.setStroke(dp(1), 0xFFE0EDEB);
+        chip.setBackground(bg);
+        chip.setElevation(selected ? dp(3) : dp(2));
+
+        android.widget.ImageView icon = new android.widget.ImageView(this);
+        icon.setImageResource(iconRes);
+        icon.setColorFilter(selected ? 0xFFFFFFFF : 0xFF00796B);
+        chip.addView(icon, new LinearLayout.LayoutParams(dp(14), dp(14)));
+
+        TextView text = new TextView(this);
+        text.setText(label + " (" + count + ")");
+        text.setTextSize(12.5f);
+        text.setTypeface(null, selected ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+        text.setTextColor(selected ? 0xFFFFFFFF : 0xFF1E2E3E);
+        text.setSingleLine(true);
+        text.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        textParams.leftMargin = dp(4);
+        chip.addView(text, textParams);
+
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(38), 1f);
+        if (!isLast) params.rightMargin = dp(6);
+        row.addView(chip, params);
+        chip.setOnClickListener(v -> {
+            if (!label.equals(invoiceStatusFilter)) {
+                invoiceStatusFilter = label;
+                showInvoices();
+            }
+        });
+    }
+
+    private LinearLayout createInvoiceMeterRow(int iconRes, int iconTint, String label,
+                                               long oldValue, long newValue, String unitText) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+
+        android.widget.ImageView icon = new android.widget.ImageView(this);
+        icon.setImageResource(iconRes);
+        icon.setColorFilter(iconTint);
+        row.addView(icon, new LinearLayout.LayoutParams(dp(15), dp(15)));
+
+        TextView labelView = new TextView(this);
+        labelView.setText(label);
+        labelView.setTextSize(13.5f);
+        labelView.setTextColor(0xFF4B5C6B);
+        LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        labelParams.leftMargin = dp(6);
+        row.addView(labelView, labelParams);
+
+        String reading = formatNumber(oldValue) + " → " + formatNumber(newValue);
+        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(reading);
+        sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
+                0, reading.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sb.setSpan(new android.text.style.ForegroundColorSpan(0xFF182433),
+                0, reading.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        int unitStart = sb.length();
+        sb.append("  ·  ").append(unitText);
+        sb.setSpan(new android.text.style.ForegroundColorSpan(0xFF526373),
+                unitStart, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+
+        TextView valueView = new TextView(this);
+        valueView.setText(sb);
+        valueView.setTextSize(13.5f);
+        valueView.setGravity(Gravity.END);
+        valueView.setSingleLine(true);
+        valueView.setFontFeatureSettings("tnum");
+        row.addView(valueView, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        return row;
+    }
+
+    private LinearLayout createInvoiceActionPill(String label, int iconRes, int fgColor,
+                                                 int bgColor, int strokeColor) {
+        LinearLayout pill = new LinearLayout(this);
+        pill.setOrientation(LinearLayout.HORIZONTAL);
+        pill.setGravity(Gravity.CENTER_VERTICAL);
+        pill.setPadding(dp(11), dp(6), dp(12), dp(6));
+
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(bgColor);
+        bg.setCornerRadius(dp(16));
+        if (strokeColor != bgColor) bg.setStroke(dp(1), strokeColor);
+        pill.setBackground(bg);
+
+        android.widget.ImageView icon = new android.widget.ImageView(this);
+        icon.setImageResource(iconRes);
+        icon.setColorFilter(fgColor);
+        pill.addView(icon, new LinearLayout.LayoutParams(dp(14), dp(14)));
+
+        TextView text = new TextView(this);
+        text.setText(label);
+        text.setTextSize(12.5f);
+        text.setTypeface(null, android.graphics.Typeface.BOLD);
+        text.setTextColor(fgColor);
+        LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        textParams.leftMargin = dp(5);
+        pill.addView(text, textParams);
+        return pill;
+    }
+
+    private android.graphics.drawable.Drawable createInvoiceBackdropDrawable() {
+        return new android.graphics.drawable.Drawable() {
+            private final android.graphics.Paint paint =
+                    new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            private final android.graphics.Path path = new android.graphics.Path();
+
+            @Override
+            public void draw(android.graphics.Canvas canvas) {
+                android.graphics.Rect b = getBounds();
+                float w = b.width();
+                float h = b.height();
+                if (w <= 0 || h <= 0) return;
+
+                // Soft mint-white base
+                paint.setColor(0xFFEFF7F6);
+                canvas.drawRect(b, paint);
+
+                // Gentle white-mint curved wash at the top
+                paint.setColor(0xAAF8FDFC);
+                path.reset();
+                path.moveTo(0, 0);
+                path.lineTo(w, 0);
+                path.lineTo(w, h * 0.16f);
+                path.cubicTo(w * 0.72f, h * 0.09f, w * 0.30f, h * 0.24f, 0, h * 0.14f);
+                path.close();
+                canvas.drawPath(path, paint);
+
+                // Soft teal-mint decorative wave at the bottom above the navigation bar
+                paint.setColor(0xFFD5EDE9);
+                path.reset();
+                path.moveTo(0, h * 0.90f);
+                path.cubicTo(w * 0.28f, h * 0.85f, w * 0.65f, h * 0.96f, w, h * 0.87f);
+                path.lineTo(w, h);
+                path.lineTo(0, h);
+                path.close();
+                canvas.drawPath(path, paint);
+            }
+
+            @Override
+            public void setAlpha(int alpha) { paint.setAlpha(alpha); }
+
+            @Override
+            public void setColorFilter(android.graphics.ColorFilter colorFilter) {
+                paint.setColorFilter(colorFilter);
+            }
+
+            @Override
+            public int getOpacity() { return android.graphics.PixelFormat.OPAQUE; }
+        };
+    }
+
+    private android.view.View createHairlineDivider(int topMarginPx, int bottomMarginPx) {
+        android.view.View divider = new android.view.View(this);
+        divider.setBackgroundColor(0xFFEDF4F2);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(1));
+        params.topMargin = topMarginPx;
+        params.bottomMargin = bottomMarginPx;
+        divider.setLayoutParams(params);
+        return divider;
+    }
+
+    private LinearLayout.LayoutParams marginTopParams(int topMarginPx) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.topMargin = topMarginPx;
+        return params;
+    }
+
+    private String formatPaidDate(String isoDate) {
+        if (isoDate == null) return "";
+        String[] parts = isoDate.split("-");
+        if (parts.length == 3) return parts[2] + "/" + parts[1] + "/" + parts[0];
+        return isoDate;
     }
 
     private void showCreateInvoice() {
@@ -1081,12 +1790,12 @@ public class MainActivity extends AppCompatActivity {
                         long waterCost = (wNew-wOld) * waterRate;
                         long total = rent + electricityCost + waterCost + trash + internet + extra;
                         String summary = "Tiền phòng: " + formatMoney(rent)
-                                + "\\nTiền điện: " + formatMoney(electricityCost)
-                                + "\\nTiền nước: " + formatMoney(waterCost)
-                                + "\\nPhí rác: " + formatMoney(trash)
-                                + "\\nPhí internet: " + formatMoney(internet)
-                                + "\\nPhí khác: " + formatMoney(extra)
-                                + "\\nTổng tiền: " + formatMoney(total);
+                                + "\nTiền điện: " + formatMoney(electricityCost)
+                                + "\nTiền nước: " + formatMoney(waterCost)
+                                + "\nPhí rác: " + formatMoney(trash)
+                                + "\nPhí internet: " + formatMoney(internet)
+                                + "\nPhí khác: " + formatMoney(extra)
+                                + "\nTổng tiền: " + formatMoney(total);
                         new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Xác nhận hóa đơn")
                                 .setMessage(summary).setNegativeButton("Quay lại", null)
                                 .setPositiveButton("Lưu", (confirm, confirmWhich) -> {
@@ -1095,7 +1804,9 @@ public class MainActivity extends AppCompatActivity {
                                             electricRate, waterRate, trash, internet, extra, total);
                                     if (result == -1) {
                                         invoiceRoomFilter = roomNames.get(room.getSelectedItemPosition());
-                                        invoiceMonthFilter = String.valueOf(invoiceMonth);
+                                        invoiceFilterMonth = invoiceMonth;
+                                        invoiceFilterYear = invoiceYear;
+                                        invoiceAllMonths = false;
                                         invoiceStatusFilter = "Tất cả";
                                         Toast.makeText(this, "Kỳ này đã có hóa đơn; đã mở hóa đơn hiện tại.", Toast.LENGTH_SHORT).show();
                                         showInvoices();
@@ -1443,28 +2154,7 @@ public class MainActivity extends AppCompatActivity {
                     : "Chưa có người thuê.");
         }
 
-        Button add = new Button(this);
-        add.setText("+");
-        add.setTextSize(32);
-        add.setTextColor(0xFFFFFFFF);
-        add.setAllCaps(false);
-        add.setGravity(Gravity.CENTER);
-        add.setPadding(0, 0, 0, dp(4));
-        android.graphics.drawable.GradientDrawable addBg = new android.graphics.drawable.GradientDrawable();
-        addBg.setColor(0xFFFF8700);
-        addBg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        add.setBackground(addBg);
-        add.setElevation(dp(5));
-        add.setContentDescription("Thêm người thuê");
-        LinearLayout addRow = new LinearLayout(this);
-        addRow.setGravity(Gravity.END);
-        addRow.addView(add, new LinearLayout.LayoutParams(dp(62), dp(62)));
-        LinearLayout.LayoutParams addRowParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        addRowParams.topMargin = dp(4);
-        addRowParams.bottomMargin = dp(6);
-        content.addView(addRow, addRowParams);
-        add.setOnClickListener(v -> showAddTenant());
+
     }
 
     private android.view.View createTenantAvatar(String gender) {
@@ -1675,6 +2365,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private long daysFromToday(String dateText) {
+        if (dateText == null || dateText.trim().isEmpty()) return Long.MAX_VALUE;
         try {
             java.text.SimpleDateFormat format = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US);
             format.setLenient(false);
@@ -1880,6 +2571,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void showSettings() {
         content.removeAllViews();
+        hideInvoiceFab();
         addTitle("Cài đặt giá dịch vụ");
         electricPrice = addField("Đơn giá điện (đồng/kWh)", "electric", 3500);
         waterPrice = addField("Đơn giá nước (đồng/m³)", "water", 15000);
@@ -1911,6 +2603,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void showDataTools() {
         content.removeAllViews();
+        hideInvoiceFab();
         addTitle("Sao lưu và khôi phục");
         addMessage("Bản sao lưu gồm phòng, người thuê, hóa đơn và cài đặt. Hãy lưu tệp ở nơi an toàn.");
 
