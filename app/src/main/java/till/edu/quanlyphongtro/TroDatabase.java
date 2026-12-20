@@ -8,12 +8,12 @@ import android.database.sqlite.SQLiteOpenHelper;
 
 public class TroDatabase extends SQLiteOpenHelper {
     public TroDatabase(Context context) {
-        super(context, "quan_ly_phong_tro.db", null, 5);
+        super(context, "quan_ly_phong_tro.db", null, 6);
     }
 
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE rooms (_id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, rent INTEGER NOT NULL, note TEXT, occupied INTEGER NOT NULL DEFAULT 0)");
-        db.execSQL("CREATE TABLE tenants (_id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, phone TEXT, room_id INTEGER NOT NULL, move_in TEXT, contract_end TEXT, deposit INTEGER NOT NULL DEFAULT 0, is_renting INTEGER NOT NULL DEFAULT 1, residence_registered INTEGER NOT NULL DEFAULT 0, residence_registered_date TEXT, FOREIGN KEY(room_id) REFERENCES rooms(_id))");
+        db.execSQL("CREATE TABLE tenants (_id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, phone TEXT, room_id INTEGER NOT NULL, move_in TEXT, contract_end TEXT, deposit INTEGER NOT NULL DEFAULT 0, is_renting INTEGER NOT NULL DEFAULT 1, residence_registered INTEGER NOT NULL DEFAULT 0, residence_registered_date TEXT, gender TEXT NOT NULL DEFAULT 'Chưa cập nhật', FOREIGN KEY(room_id) REFERENCES rooms(_id))");
         db.execSQL("CREATE TABLE invoices (_id INTEGER PRIMARY KEY AUTOINCREMENT, room_id INTEGER NOT NULL, month INTEGER NOT NULL, year INTEGER NOT NULL, electricity INTEGER NOT NULL, water INTEGER NOT NULL, total INTEGER NOT NULL, paid INTEGER NOT NULL DEFAULT 0, electricity_old INTEGER NOT NULL DEFAULT 0, electricity_new INTEGER NOT NULL DEFAULT 0, water_old INTEGER NOT NULL DEFAULT 0, water_new INTEGER NOT NULL DEFAULT 0, rent INTEGER NOT NULL DEFAULT 0, electricity_rate INTEGER NOT NULL DEFAULT 0, water_rate INTEGER NOT NULL DEFAULT 0, trash_fee INTEGER NOT NULL DEFAULT 0, internet_fee INTEGER NOT NULL DEFAULT 0, other_fee INTEGER NOT NULL DEFAULT 0, paid_date TEXT, UNIQUE(room_id, month, year), FOREIGN KEY(room_id) REFERENCES rooms(_id))");
         createSettingsTable(db);
         createMetadataTable(db);
@@ -43,6 +43,45 @@ public class TroDatabase extends SQLiteOpenHelper {
             db.execSQL("UPDATE invoices SET electricity_new=electricity, water_new=water");
         }
         if (oldVersion < 5) createMetadataTable(db);
+        if (oldVersion < 6) migrateTenantGender(db);
+    }
+
+    private void migrateTenantGender(SQLiteDatabase db) {
+        db.execSQL("ALTER TABLE tenants ADD COLUMN gender TEXT NOT NULL DEFAULT 'Chưa cập nhật'");
+        Cursor tenants = db.rawQuery("SELECT _id,name FROM tenants", null);
+        java.util.ArrayList<Long> ids = new java.util.ArrayList<>();
+        java.util.ArrayList<String> genders = new java.util.ArrayList<>();
+        while (tenants.moveToNext()) {
+            ids.add(tenants.getLong(0));
+            genders.add(inferGender(tenants.getString(1)));
+        }
+        tenants.close();
+        for (int i = 0; i < ids.size(); i++) {
+            ContentValues values = new ContentValues();
+            values.put("gender", genders.get(i));
+            db.update("tenants", values, "_id=?", new String[]{String.valueOf(ids.get(i))});
+        }
+    }
+
+    private String inferGender(String fullName) {
+        if (fullName == null || fullName.trim().isEmpty()) return "Chưa cập nhật";
+        String normalized = java.text.Normalizer.normalize(fullName,
+                java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "")
+                .toLowerCase(java.util.Locale.ROOT);
+        String[] words = normalized.trim().split("\\s+");
+        for (String word : words) {
+            if ("thi".equals(word)) return "Nữ";
+            if ("van".equals(word) || "quang".equals(word)) return "Nam";
+        }
+        String givenName = words[words.length - 1];
+        String[] femaleNames = {"dung", "hanh", "lan", "phuong", "khanh", "thao",
+                "linh", "hoa", "ngoc", "yen", "thu", "trang", "nga", "huong",
+                "my", "diem", "ha", "han", "trinh", "em"};
+        String[] maleNames = {"an", "cuong", "huy", "long", "duc", "giang",
+                "tuan", "hung", "thang", "phuc", "dat", "son", "khoa", "bao"};
+        for (String name : femaleNames) if (name.equals(givenName)) return "Nữ";
+        for (String name : maleNames) if (name.equals(givenName)) return "Nam";
+        return "Chưa cập nhật";
     }
 
     private void createMetadataTable(SQLiteDatabase db) {
@@ -172,6 +211,7 @@ public class TroDatabase extends SQLiteOpenHelper {
                 ContentValues v = new ContentValues();
                 v.put("name", row[0]); v.put("phone", row[1]); v.put("room_id", roomId);
                 v.put("move_in", row[3]); v.put("contract_end", row[4]); v.put("deposit", Long.parseLong(row[5]));
+                v.put("gender", inferGender(row[0]));
                 boolean formerTenant = row[0].equals("Lý Văn Long") || row[0].equals("Mai Thị Lan");
                 v.put("is_renting", formerTenant ? 0 : 1);
                 v.put("residence_registered", row[0].equals("Đỗ Thị Khánh") ? 0 : 1);
@@ -310,7 +350,7 @@ public class TroDatabase extends SQLiteOpenHelper {
         String where = "Tất cả".equals(status) ? "" : " WHERE tenants.is_renting=" + ("Đang ở".equals(status) ? "1" : "0");
         return getReadableDatabase().rawQuery(
                 "SELECT tenants.name, tenants.phone, rooms.name, tenants.move_in, tenants.contract_end, tenants.deposit, "
-                        + "tenants.is_renting, tenants.residence_registered, tenants.residence_registered_date, tenants._id, tenants.room_id "
+                        + "tenants.is_renting, tenants.residence_registered, tenants.residence_registered_date, tenants._id, tenants.room_id, tenants.gender "
                         + "FROM tenants INNER JOIN rooms ON tenants.room_id=rooms._id" + where + " ORDER BY tenants.name", null);
     }
 
@@ -349,10 +389,16 @@ public class TroDatabase extends SQLiteOpenHelper {
         return result;
     }
 
-    public boolean updateTenant(long tenantId, String name, String phone, String contractEnd, long deposit) {
+    public boolean updateTenant(long tenantId, String name, String phone,
+                                String contractEnd, long deposit, String gender) {
         ContentValues v = new ContentValues();
-        v.put("name", name); v.put("phone", phone); v.put("contract_end", contractEnd); v.put("deposit", deposit);
-        return getWritableDatabase().update("tenants", v, "_id=?", new String[]{String.valueOf(tenantId)}) > 0;
+        v.put("name", name);
+        v.put("phone", phone);
+        v.put("contract_end", contractEnd);
+        v.put("deposit", deposit);
+        v.put("gender", gender);
+        return getWritableDatabase().update("tenants", v, "_id=?",
+                new String[]{String.valueOf(tenantId)}) > 0;
     }
 
     public boolean extendTenantContract(long tenantId, String contractEnd) {
@@ -435,18 +481,23 @@ public class TroDatabase extends SQLiteOpenHelper {
     public Cursor tenants() {
         return getReadableDatabase().rawQuery(
                 "SELECT tenants.name, tenants.phone, rooms.name, tenants.move_in, tenants.contract_end, tenants.deposit, "
-                        + "tenants.is_renting, tenants.residence_registered, tenants.residence_registered_date, tenants._id, tenants.room_id "
+                        + "tenants.is_renting, tenants.residence_registered, tenants.residence_registered_date, tenants._id, tenants.room_id, tenants.gender "
                         + "FROM tenants INNER JOIN rooms ON tenants.room_id=rooms._id ORDER BY tenants.name", null);
     }
 
     public long addTenant(String name, String phone, long roomId, String moveIn, String contractEnd,
-                          long deposit, boolean residenceRegistered, String residenceDate) {
+                          long deposit, boolean residenceRegistered, String residenceDate, String gender) {
         SQLiteDatabase db = getWritableDatabase();
         ContentValues values = new ContentValues();
-        values.put("name", name); values.put("phone", phone); values.put("room_id", roomId);
-        values.put("move_in", moveIn); values.put("contract_end", contractEnd); values.put("deposit", deposit);
+        values.put("name", name);
+        values.put("phone", phone);
+        values.put("room_id", roomId);
+        values.put("move_in", moveIn);
+        values.put("contract_end", contractEnd);
+        values.put("deposit", deposit);
         values.put("residence_registered", residenceRegistered ? 1 : 0);
         values.put("residence_registered_date", residenceRegistered ? residenceDate : null);
+        values.put("gender", gender);
         long id = db.insert("tenants", null, values);
         if (id != -1) {
             ContentValues room = new ContentValues();

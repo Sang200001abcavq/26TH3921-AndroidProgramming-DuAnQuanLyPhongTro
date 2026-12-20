@@ -48,7 +48,7 @@ public class MainActivity extends AppCompatActivity {
     private ActivityResultLauncher<String[]> restoreBackupLauncher;
     private String roomFilter = "Tất cả";
     private String roomSearch = "";
-    private String tenantStatusFilter = "Tất cả";
+    private String tenantStatusFilter = "Đang ở";
     private String invoiceRoomFilter = "Tất cả";
     private String invoiceMonthFilter = "Tất cả";
     private String invoiceStatusFilter = "Tất cả";
@@ -70,7 +70,7 @@ public class MainActivity extends AppCompatActivity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(0xFFE0F2F1);
+        root.setBackgroundColor(0xFFF0F6FB);
         setContentView(root);
         ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
@@ -81,17 +81,78 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout toolbar = new LinearLayout(this);
         toolbar.setOrientation(LinearLayout.HORIZONTAL);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
-        toolbar.setBackgroundColor(0xFFFFFFFF);
+        toolbar.setBackgroundColor(0xFF008F83);
         Button menuButton = new Button(this);
         menuButton.setText("☰");
         menuButton.setTextSize(24);
+        menuButton.setTextColor(0xFFFFFFFF);
+        menuButton.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         menuButton.setContentDescription("Mở menu");
         toolbar.addView(menuButton, new LinearLayout.LayoutParams(dp(56), dp(56)));
         TextView toolbarTitle = new TextView(this);
         toolbarTitle.setText("Quản lý nhà trọ");
-        toolbarTitle.setTextSize(20);
-        toolbarTitle.setTextColor(0xFF00796B);
-        toolbar.addView(toolbarTitle);
+        toolbarTitle.setTextSize(22);
+        toolbarTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+        toolbarTitle.setTextColor(0xFFFFFFFF);
+        toolbar.addView(toolbarTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        android.view.View homeIcon = new android.view.View(this) {
+            private final android.graphics.Paint paint =
+                    new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+            @Override
+            protected void onDraw(android.graphics.Canvas canvas) {
+                super.onDraw(canvas);
+                float unit = dp(48);
+                float scale = unit / 48f;
+                canvas.save();
+                canvas.translate((getWidth() - unit) / 2f, (getHeight() - unit) / 2f);
+                canvas.scale(scale, scale);
+
+                paint.setColor(0xFFFFFFFF);
+                paint.setStyle(android.graphics.Paint.Style.STROKE);
+                paint.setStrokeWidth(4.2f);
+                paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                paint.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+
+                android.graphics.Path roof = new android.graphics.Path();
+                roof.moveTo(6, 22);
+                roof.quadTo(24, 5, 42, 22);
+                canvas.drawPath(roof, paint);
+
+                android.graphics.Path walls = new android.graphics.Path();
+                walls.moveTo(11, 21);
+                walls.lineTo(11, 37);
+                walls.moveTo(37, 21);
+                walls.lineTo(37, 37);
+                canvas.drawPath(walls, paint);
+
+                paint.setStyle(android.graphics.Paint.Style.FILL);
+                canvas.drawRoundRect(32, 8, 39, 18, 1.5f, 1.5f, paint);
+                canvas.drawRoundRect(19, 23, 24, 28, 1, 1, paint);
+                canvas.drawRoundRect(27, 23, 32, 28, 1, 1, paint);
+                canvas.drawRoundRect(19, 30, 24, 35, 1, 1, paint);
+                canvas.drawRoundRect(27, 30, 32, 35, 1, 1, paint);
+
+                paint.setColor(0xFF75E59A);
+                android.graphics.Path leaf = new android.graphics.Path();
+                leaf.moveTo(11, 37);
+                leaf.cubicTo(8, 29, 3, 27, 1, 28);
+                leaf.cubicTo(3, 34, 6, 37, 11, 37);
+                canvas.drawPath(leaf, paint);
+
+                paint.setColor(0xFFFFFFFF);
+                paint.setStyle(android.graphics.Paint.Style.STROKE);
+                paint.setStrokeWidth(3.1f);
+                android.graphics.Path sweep = new android.graphics.Path();
+                sweep.moveTo(3, 39);
+                sweep.cubicTo(16, 45, 28, 34, 44, 36);
+                canvas.drawPath(sweep, paint);
+                canvas.restore();
+            }
+        };
+        homeIcon.setContentDescription("Trang chủ");
+        homeIcon.setOnClickListener(v -> showHome());
+        toolbar.addView(homeIcon, new LinearLayout.LayoutParams(dp(56), dp(56)));
         root.addView(toolbar);
         menuButton.setOnClickListener(v -> showNavigationMenu(menuButton));
 
@@ -114,6 +175,13 @@ public class MainActivity extends AppCompatActivity {
         bottomNavigation.getMenu().add(Menu.NONE, TAB_INVOICES, Menu.NONE, "Hóa đơn")
                 .setIcon(android.R.drawable.ic_menu_manage);
         bottomNavigation.setLabelVisibilityMode(BottomNavigationView.LABEL_VISIBILITY_LABELED);
+        bottomNavigation.setBackgroundColor(0xFFFFFFFF);
+        bottomNavigation.setElevation(dp(8));
+        android.content.res.ColorStateList navigationColors = new android.content.res.ColorStateList(
+                new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
+                new int[]{0xFF078F83, 0xFF7B8797});
+        bottomNavigation.setItemIconTintList(navigationColors);
+        bottomNavigation.setItemTextColor(navigationColors);
         bottomNavigation.getMenu().findItem(TAB_HOME).setChecked(true);
         bottomNavigation.setOnItemSelectedListener(item -> {
             if (item.getItemId() == TAB_HOME) showHome();
@@ -143,13 +211,14 @@ public class MainActivity extends AppCompatActivity {
     private void showHome() {
         content.removeAllViews();
         selectBottomTab(TAB_HOME);
-        addTitle("Tổng quan");
+        addTitle("▦   Tổng quan");
         java.util.Calendar now = java.util.Calendar.getInstance();
         TextView monthLabel = new TextView(this);
         monthLabel.setText("Tháng " + (now.get(java.util.Calendar.MONTH) + 1)
                 + "/" + now.get(java.util.Calendar.YEAR));
-        monthLabel.setTextSize(14);
-        monthLabel.setTextColor(0xFF616161);
+        monthLabel.setTextSize(16);
+        monthLabel.setTypeface(null, android.graphics.Typeface.NORMAL);
+        monthLabel.setTextColor(0xFF59677D);
         monthLabel.setGravity(Gravity.CENTER);
         content.addView(monthLabel);
         Cursor summary = database.summary(now.get(java.util.Calendar.MONTH) + 1,
@@ -191,24 +260,28 @@ public class MainActivity extends AppCompatActivity {
         card.setPadding(dp(14), dp(12), dp(14), dp(12));
         android.graphics.drawable.GradientDrawable background = new android.graphics.drawable.GradientDrawable();
         background.setColor(0xFFFFFFFF);
-        background.setCornerRadius(dp(14));
+        background.setCornerRadius(dp(22));
+        card.setElevation(dp(3));
         card.setBackground(background);
         TextView label = new TextView(this);
         label.setText(title);
-        label.setTextSize(13);
-        label.setTextColor(0xFF616161);
+        label.setTextSize(14);
+        label.setTypeface(null, android.graphics.Typeface.NORMAL);
+        label.setTextColor(0xFF59677D);
         TextView amount = new TextView(this);
         amount.setText(value);
-        amount.setTextSize(19);
+        amount.setTextSize(22);
         amount.setTypeface(null, android.graphics.Typeface.BOLD);
-        amount.setTextColor(0xFF004D40);
+        amount.setTextColor(title.contains("Chưa thu") ? 0xFFE65100
+                : title.contains("Phòng trống") ? 0xFF0759C7
+                : title.contains("Đã thu") ? 0xFF009875 : 0xFF20283A);
         LinearLayout.LayoutParams amountParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         amountParams.topMargin = dp(4);
         card.addView(label);
         card.addView(amount, amountParams);
         LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
-                0, dp(78), 1);
+                0, dp(104), 1);
         cardParams.setMargins(dp(4), 0, dp(4), 0);
         row.addView(card, cardParams);
     }
@@ -230,8 +303,17 @@ public class MainActivity extends AppCompatActivity {
 
         Button alert = new Button(this);
         alert.setAllCaps(false);
-        alert.setText("⚠  " + expiring + " hợp đồng sắp hết hạn · "
-                + unregistered + " người chưa đăng ký cư trú     Xem");
+        alert.setTextColor(0xFFB94A00);
+        alert.setTextSize(15);
+        alert.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        alert.setPadding(dp(16), dp(8), dp(16), dp(8));
+        android.graphics.drawable.GradientDrawable alertBackground = new android.graphics.drawable.GradientDrawable();
+        alertBackground.setColor(0xFFFFF1D5);
+        alertBackground.setCornerRadius(dp(22));
+        alertBackground.setStroke(dp(1), 0xFFFFD38B);
+        alert.setBackground(alertBackground);
+        alert.setText("⚠   " + expiring + " hợp đồng sắp hết hạn\n     "
+                + unregistered + " người chưa đăng ký cư trú     ›");
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         params.topMargin = dp(14);
@@ -248,12 +330,12 @@ public class MainActivity extends AppCompatActivity {
     private void addSectionHeading(String title) {
         TextView heading = new TextView(this);
         heading.setText(title);
-        heading.setTextSize(17);
+        heading.setTextSize(20);
         heading.setTypeface(null, android.graphics.Typeface.BOLD);
-        heading.setTextColor(0xFF00796B);
+        heading.setTextColor(0xFF08766F);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        params.setMargins(dp(4), dp(20), 0, dp(4));
+        params.setMargins(dp(4), dp(22), 0, dp(8));
         content.addView(heading, params);
     }
 
@@ -268,6 +350,7 @@ public class MainActivity extends AppCompatActivity {
             background.setColor(0xFFFFFFFF);
             background.setCornerRadius(dp(12));
             card.setBackground(background);
+            card.setElevation(dp(3));
             TextView room = new TextView(this);
             room.setText(invoices.getString(1) + " · " + invoices.getInt(2) + "/" + invoices.getInt(3));
             room.setTextSize(15);
@@ -313,7 +396,27 @@ public class MainActivity extends AppCompatActivity {
         Button cell = new Button(this);
         cell.setText(title + "\n" + subtitle);
         cell.setAllCaps(false);
-        cell.setMinHeight(dp(78));
+        cell.setTextColor(new android.content.res.ColorStateList(
+                new int[][]{new int[]{android.R.attr.state_pressed}, new int[]{}},
+                new int[]{0xFFFFFFFF, 0xFF08766F}));
+        cell.setTextSize(14);
+        cell.setMinHeight(dp(82));
+
+        android.graphics.drawable.GradientDrawable normalBackground =
+                new android.graphics.drawable.GradientDrawable();
+        normalBackground.setColor(0xFFFFFFFF);
+        normalBackground.setCornerRadius(dp(20));
+        normalBackground.setStroke(dp(1), 0xFFB9DED8);
+        android.graphics.drawable.GradientDrawable pressedBackground =
+                new android.graphics.drawable.GradientDrawable();
+        pressedBackground.setColor(0xFF078F83);
+        pressedBackground.setCornerRadius(dp(20));
+        android.graphics.drawable.StateListDrawable cellBackground =
+                new android.graphics.drawable.StateListDrawable();
+        cellBackground.addState(new int[]{android.R.attr.state_pressed}, pressedBackground);
+        cellBackground.addState(new int[]{}, normalBackground);
+        cell.setBackground(cellBackground);
+        cell.setElevation(dp(2));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         params.setMargins(dp(4), 0, dp(4), 0);
@@ -451,71 +554,209 @@ public class MainActivity extends AppCompatActivity {
     private void showRooms() {
         content.removeAllViews();
         selectBottomTab(TAB_ROOMS);
-        addTitle("Quản lý phòng");
-        Spinner filter = new Spinner(this);
-        String[] filters = {"Tất cả", "Trống", "Đang thuê"};
-        filter.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, filters));
-        filter.setSelection(java.util.Arrays.asList(filters).indexOf(roomFilter));
-        content.addView(filter);
-        filter.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
-            @Override public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int position, long id) {
-                String selected = filters[position];
-                if (!selected.equals(roomFilter)) { roomFilter = selected; showRooms(); }
-            }
-            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { }
-        });
-        EditText search = textField("Tìm phòng theo tên");
+
+        LinearLayout heading = new LinearLayout(this);
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        TextView roomIcon = new TextView(this);
+        roomIcon.setText("▣");
+        roomIcon.setTextSize(25);
+        roomIcon.setTextColor(0xFFFFFFFF);
+        roomIcon.setGravity(Gravity.CENTER);
+        android.graphics.drawable.GradientDrawable iconBg = new android.graphics.drawable.GradientDrawable();
+        iconBg.setColor(0xFF0D9B8E);
+        iconBg.setCornerRadius(dp(15));
+        roomIcon.setBackground(iconBg);
+        heading.addView(roomIcon, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        TextView title = new TextView(this);
+        title.setText("  Quản lý phòng");
+        title.setTextSize(25);
+        title.setTypeface(null, android.graphics.Typeface.BOLD);
+        title.setTextColor(0xFF20283A);
+        heading.addView(title);
+        content.addView(heading);
+
+        int total = 0, vacant = 0, occupiedCount = 0;
+        Cursor allRooms = database.rooms("Tất cả", "");
+        while (allRooms.moveToNext()) {
+            total++;
+            if (allRooms.getInt(4) == 1) occupiedCount++; else vacant++;
+        }
+        allRooms.close();
+
+        LinearLayout filters = new LinearLayout(this);
+        filters.setOrientation(LinearLayout.HORIZONTAL);
+        filters.setGravity(Gravity.CENTER_VERTICAL);
+        addRoomFilterChip(filters, "Tất cả", total);
+        addRoomFilterChip(filters, "Trống", vacant);
+        addRoomFilterChip(filters, "Đang thuê", occupiedCount);
+        LinearLayout.LayoutParams filterParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        filterParams.topMargin = dp(12);
+        content.addView(filters, filterParams);
+
+        LinearLayout searchRow = new LinearLayout(this);
+        searchRow.setGravity(Gravity.CENTER_VERTICAL);
+        searchRow.setPadding(dp(12), 0, dp(4), 0);
+        android.graphics.drawable.GradientDrawable searchBg = new android.graphics.drawable.GradientDrawable();
+        searchBg.setColor(0xFFFFFFFF);
+        searchBg.setCornerRadius(dp(18));
+        searchBg.setStroke(dp(1), 0xFFE2EBF0);
+        searchRow.setBackground(searchBg);
+        searchRow.setElevation(dp(2));
+        TextView searchIcon = new TextView(this);
+        searchIcon.setText("⌕");
+        searchIcon.setTextSize(29);
+        searchIcon.setTextColor(0xFF718096);
+        searchRow.addView(searchIcon);
+        EditText search = new EditText(this);
+        search.setSingleLine(true);
+        search.setTextSize(16);
+        search.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        search.setHint("Tìm phòng theo tên...");
         search.setText(roomSearch);
-        content.addView(search);
-        Button searchButton = new Button(this);
-        searchButton.setText("Tìm kiếm");
-        content.addView(searchButton);
-        searchButton.setOnClickListener(v -> {
+        search.setPadding(dp(8), dp(10), dp(4), dp(10));
+        searchRow.addView(search, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        Button filterButton = new Button(this);
+        filterButton.setText("☷");
+        filterButton.setTextSize(23);
+        filterButton.setTextColor(0xFF078F83);
+        filterButton.setAllCaps(false);
+        filterButton.setMinWidth(0);
+        filterButton.setMinimumWidth(0);
+        filterButton.setPadding(dp(8), 0, dp(8), 0);
+        filterButton.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        filterButton.setContentDescription("Lọc phòng");
+        searchRow.addView(filterButton, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(56));
+        searchParams.topMargin = dp(14);
+        content.addView(searchRow, searchParams);
+        search.setOnEditorActionListener((v, actionId, event) -> {
             roomSearch = search.getText().toString().trim();
             showRooms();
+            return true;
         });
+        filterButton.setOnClickListener(v -> {
+            PopupMenu popup = new PopupMenu(this, filterButton);
+            for (String option : new String[]{"Tất cả", "Trống", "Đang thuê"}) {
+                popup.getMenu().add(option).setOnMenuItemClickListener(item -> {
+                    roomFilter = option;
+                    roomSearch = search.getText().toString().trim();
+                    showRooms();
+                    return true;
+                });
+            }
+            popup.show();
+        });
+
         Button add = new Button(this);
-        add.setText("Thêm phòng");
-        content.addView(add);
+        add.setText("+");
+        add.setTextSize(32);
+        add.setTextColor(0xFFFFFFFF);
+        add.setAllCaps(false);
+        add.setGravity(Gravity.CENTER);
+        add.setPadding(0, 0, 0, dp(4));
+        android.graphics.drawable.GradientDrawable addBg = new android.graphics.drawable.GradientDrawable();
+        addBg.setColor(0xFFFF9418);
+        addBg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        add.setBackground(addBg);
+        add.setElevation(dp(5));
+        add.setContentDescription("Thêm phòng");
+        LinearLayout addRow = new LinearLayout(this);
+        addRow.setGravity(Gravity.END);
+        addRow.addView(add, new LinearLayout.LayoutParams(dp(58), dp(58)));
+        LinearLayout.LayoutParams addRowParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        addRowParams.topMargin = dp(12);
+        content.addView(addRow, addRowParams);
         add.setOnClickListener(v -> showAddRoom());
 
         Cursor cursor = database.rooms(roomFilter, roomSearch);
         boolean hasRooms = false;
         while (cursor.moveToNext()) {
             hasRooms = true;
-            TextView row = new TextView(this);
-            row.setText(cursor.getString(1) + " — " + String.format(java.util.Locale.getDefault(), "%,d", cursor.getLong(2))
-                    + " đ\n" + (cursor.getInt(4) == 1 ? "Đang thuê" : "Còn trống")
-                    + (cursor.getString(3) == null || cursor.getString(3).isEmpty() ? "" : "\n" + cursor.getString(3)));
-            row.setTextSize(16);
-        row.setTextColor(cursor.getInt(4) == 1 ? 0xFF2E7D32 : 0xFF1565C0);
-            row.setPadding(dp(16), dp(14), dp(16), dp(14));
-            styleListCard(row);
             long roomId = cursor.getLong(0);
             String roomName = cursor.getString(1);
             long roomRent = cursor.getLong(2);
             String roomNote = cursor.getString(3);
-            row.setOnClickListener(v -> showRoomDetails(roomId));
+            boolean roomOccupied = cursor.getInt(4) == 1;
+
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.HORIZONTAL);
+            card.setGravity(Gravity.CENTER_VERTICAL);
+            card.setPadding(dp(12), dp(12), dp(12), dp(12));
+            android.graphics.drawable.GradientDrawable cardBg = new android.graphics.drawable.GradientDrawable();
+            cardBg.setColor(0xFFFFFFFF);
+            cardBg.setCornerRadius(dp(20));
+            card.setBackground(cardBg);
+            card.setElevation(dp(3));
+
+            TextView bed = new TextView(this);
+            bed.setText("🛏");
+            bed.setTextSize(29);
+            bed.setGravity(Gravity.CENTER);
+            bed.setTextColor(roomOccupied ? 0xFF078F83 : 0xFF1687D9);
+            android.graphics.drawable.GradientDrawable bedBg = new android.graphics.drawable.GradientDrawable();
+            bedBg.setColor(roomOccupied ? 0xFFD5F4EE : 0xFFDCEEFF);
+            bedBg.setCornerRadius(dp(18));
+            bed.setBackground(bedBg);
+            card.addView(bed, new LinearLayout.LayoutParams(dp(64), dp(64)));
+
+            LinearLayout details = new LinearLayout(this);
+            details.setOrientation(LinearLayout.VERTICAL);
+            details.setPadding(dp(12), 0, 0, 0);
+            TextView name = new TextView(this);
+            name.setText(roomName);
+            name.setTextSize(18);
+            name.setTypeface(null, android.graphics.Typeface.BOLD);
+            name.setTextColor(0xFF10345F);
+            details.addView(name);
+            TextView rent = new TextView(this);
+            rent.setText("◉  " + String.format(java.util.Locale.getDefault(), "%,d", roomRent) + " đ/tháng");
+            rent.setTextSize(14);
+            rent.setTextColor(0xFF637B96);
+            details.addView(rent);
+            String location = roomNote == null ? "" : roomNote;
+            if (location.contains(",")) location = location.substring(0, location.indexOf(',')).trim();
+            if (location.isEmpty()) location = "⌂  Thông tin tầng chưa có";
+            else location = "▦  " + location;
+            TextView floor = new TextView(this);
+            floor.setText(location);
+            floor.setTextSize(14);
+            floor.setTextColor(0xFF637B96);
+            details.addView(floor);
+            TextView status = new TextView(this);
+            status.setText(roomOccupied ? "●  Đang thuê" : "●  Còn trống");
+            status.setTextSize(13);
+            status.setTypeface(null, android.graphics.Typeface.BOLD);
+            status.setTextColor(roomOccupied ? 0xFF078443 : 0xFF087DDD);
+            status.setPadding(dp(10), dp(5), dp(10), dp(5));
+            android.graphics.drawable.GradientDrawable statusBg = new android.graphics.drawable.GradientDrawable();
+            statusBg.setColor(roomOccupied ? 0xFFE0F6E7 : 0xFFE3F1FF);
+            statusBg.setCornerRadius(dp(20));
+            status.setBackground(statusBg);
+            LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            statusParams.topMargin = dp(5);
+            details.addView(status, statusParams);
+
             LinearLayout actions = new LinearLayout(this);
-            actions.setOrientation(LinearLayout.HORIZONTAL);
-            Button editRoom = new Button(this);
-            editRoom.setText("Sửa phòng");
-            Button deleteRoom = new Button(this);
-            deleteRoom.setText("Xóa phòng");
-            LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-            actionParams.setMargins(dp(4), 0, dp(4), 0);
-            actions.addView(editRoom, actionParams);
-            LinearLayout.LayoutParams deleteParams = new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-            deleteParams.setMargins(dp(4), 0, dp(4), 0);
-            actions.addView(deleteRoom, deleteParams);
+            actions.setGravity(Gravity.CENTER_VERTICAL);
+            Button edit = roomActionButton("✎  Sửa", 0xFF078F83);
+            Button delete = roomActionButton("▤  Xóa", 0xFFFF4A55);
+            actions.addView(edit, new LinearLayout.LayoutParams(0, dp(38), 1));
+            LinearLayout.LayoutParams deleteParams = new LinearLayout.LayoutParams(0, dp(38), 1);
+            deleteParams.leftMargin = dp(6);
+            actions.addView(delete, deleteParams);
             LinearLayout.LayoutParams actionsParams = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            actionsParams.topMargin = dp(2);
-            content.addView(actions, actionsParams);
-            editRoom.setOnClickListener(v -> showEditRoom(roomId, roomName, roomRent, roomNote));
-            deleteRoom.setOnClickListener(v -> new androidx.appcompat.app.AlertDialog.Builder(this)
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(38));
+            actionsParams.topMargin = dp(7);
+            details.addView(actions, actionsParams);
+            card.addView(details, new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            card.setOnClickListener(v -> showRoomDetails(roomId));
+            edit.setOnClickListener(v -> showEditRoom(roomId, roomName, roomRent, roomNote));
+            delete.setOnClickListener(v -> new androidx.appcompat.app.AlertDialog.Builder(this)
                     .setTitle("Xóa phòng")
                     .setMessage("Xóa phòng sẽ xóa cả hóa đơn của phòng. Phòng có hồ sơ người thuê sẽ được giữ lại.")
                     .setNegativeButton("Hủy", null)
@@ -525,10 +766,59 @@ public class MainActivity extends AppCompatActivity {
                         }
                         showRooms();
                     }).show());
+            LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            cardParams.topMargin = dp(10);
+            content.addView(card, cardParams);
         }
         cursor.close();
-        if (!hasRooms) addMessage("Chưa có phòng. Nhấn “Thêm phòng” để bắt đầu.");
+        if (!hasRooms) addMessage("Chưa có phòng. Nhấn “+” để bắt đầu.");
     }
+
+    private void addRoomFilterChip(LinearLayout row, String label, int count) {
+        boolean selected = label.equals(roomFilter);
+        Button chip = new Button(this);
+        chip.setText((selected ? "⌂  " : "") + label + "  " + count);
+        chip.setAllCaps(false);
+        chip.setTextSize(13);
+        chip.setTypeface(null, android.graphics.Typeface.BOLD);
+        chip.setTextColor(selected ? 0xFFFFFFFF : 0xFF42536B);
+        chip.setMinHeight(dp(44));
+        chip.setMinimumHeight(dp(44));
+        chip.setPadding(dp(8), 0, dp(8), 0);
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(selected ? 0xFF0D9B8E : 0xFFFFFFFF);
+        bg.setCornerRadius(dp(22));
+        if (!selected) bg.setStroke(dp(1), 0xFFDCE5EC);
+        chip.setBackground(bg);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(46), 1);
+        params.setMargins(dp(2), 0, dp(2), 0);
+        row.addView(chip, params);
+        chip.setOnClickListener(v -> {
+            if (!label.equals(roomFilter)) {
+                roomFilter = label;
+                showRooms();
+            }
+        });
+    }
+
+    private Button roomActionButton(String label, int color) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setAllCaps(false);
+        button.setTextSize(13);
+        button.setTypeface(null, android.graphics.Typeface.BOLD);
+        button.setTextColor(0xFFFFFFFF);
+        button.setMinHeight(0);
+        button.setMinimumHeight(0);
+        button.setPadding(dp(4), 0, dp(4), 0);
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(color);
+        bg.setCornerRadius(dp(12));
+        button.setBackground(bg);
+        return button;
+    }
+
 
     private void showRoomDetails(long roomId) {
         content.removeAllViews();
@@ -880,40 +1170,72 @@ public class MainActivity extends AppCompatActivity {
     private void showTenants() {
         content.removeAllViews();
         selectBottomTab(TAB_TENANTS);
-        addTitle("Quản lý người thuê");
-        Spinner statusFilter = new Spinner(this);
-        String[] tenantFilters = {"Tất cả", "Đang ở", "Đã trả phòng"};
-        statusFilter.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, tenantFilters));
-        statusFilter.setSelection(java.util.Arrays.asList(tenantFilters).indexOf(tenantStatusFilter));
-        content.addView(statusFilter);
-        statusFilter.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
-            @Override public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int position, long id) {
-                String selected = tenantFilters[position];
-                if (!selected.equals(tenantStatusFilter)) { tenantStatusFilter = selected; showTenants(); }
-            }
-            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { }
-        });
-        if (tenantFilterIds != null) {
-            Button clearFilter = new Button(this);
-            clearFilter.setText("Bỏ lọc cảnh báo");
-            content.addView(clearFilter);
-            clearFilter.setOnClickListener(v -> { tenantFilterIds = null; showTenants(); });
-        }
+
+        TextView title = new TextView(this);
+        title.setText("Quản lý người thuê");
+        title.setTextSize(25);
+        title.setTypeface(null, android.graphics.Typeface.BOLD);
+        title.setTextColor(0xFF202020);
+        title.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        title.setPadding(dp(2), dp(10), dp(2), dp(12));
+        content.addView(title);
+
         int contractDays = reminderSetting(5, 10);
         int residenceDays = reminderSetting(6, 7);
         Cursor alertCounts = database.tenantAlertCounts(contractDays, residenceDays);
-        int expiring = 0, residenceAlerts = 0;
+        int expiring = 0;
+        int residenceAlerts = 0;
         if (alertCounts.moveToFirst()) {
             expiring = alertCounts.isNull(0) ? 0 : alertCounts.getInt(0);
             residenceAlerts = alertCounts.isNull(1) ? 0 : alertCounts.getInt(1);
         }
         alertCounts.close();
+
         if (expiring + residenceAlerts > 0) {
-            Button alert = new Button(this);
-            alert.setAllCaps(false);
-            alert.setText(expiring + " hợp đồng sắp hết hạn, " + residenceAlerts + " người chưa đăng ký cư trú");
-            content.addView(alert);
-            alert.setOnClickListener(v -> {
+            LinearLayout alert = new LinearLayout(this);
+            alert.setGravity(Gravity.CENTER_VERTICAL);
+            alert.setPadding(dp(12), dp(10), dp(10), dp(10));
+            android.graphics.drawable.GradientDrawable alertBg = new android.graphics.drawable.GradientDrawable();
+            alertBg.setColor(0xFFFFF3DF);
+            alertBg.setCornerRadius(dp(20));
+            alertBg.setStroke(dp(1), 0xFFFFC66E);
+            alert.setBackground(alertBg);
+
+            TextView warningIcon = new TextView(this);
+            warningIcon.setText("⚠");
+            warningIcon.setTextSize(25);
+            warningIcon.setTextColor(0xFFF07800);
+            warningIcon.setGravity(Gravity.CENTER);
+            alert.addView(warningIcon, new LinearLayout.LayoutParams(dp(42), dp(48)));
+
+            LinearLayout alertText = new LinearLayout(this);
+            alertText.setOrientation(LinearLayout.VERTICAL);
+            TextView contracts = new TextView(this);
+            contracts.setText(expiring + " hợp đồng sắp hết hạn");
+            contracts.setTextSize(15);
+            contracts.setTextColor(0xFFE85D00);
+            TextView residence = new TextView(this);
+            residence.setText(residenceAlerts + " người chưa đăng ký cư trú");
+            residence.setTextSize(15);
+            residence.setTextColor(0xFFE85D00);
+            alertText.addView(contracts);
+            alertText.addView(residence);
+            alert.addView(alertText, new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
+            Button viewAlerts = new Button(this);
+            viewAlerts.setText("Xem chi tiết  ›");
+            viewAlerts.setAllCaps(false);
+            viewAlerts.setTextSize(15);
+            viewAlerts.setTypeface(null, android.graphics.Typeface.BOLD);
+            viewAlerts.setTextColor(0xFF078F83);
+            viewAlerts.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+            alert.addView(viewAlerts);
+            LinearLayout.LayoutParams alertParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            alertParams.bottomMargin = dp(12);
+            content.addView(alert, alertParams);
+            viewAlerts.setOnClickListener(v -> {
                 tenantFilterIds = new java.util.HashSet<>();
                 Cursor matches = database.tenantsNeedingAttention(contractDays, residenceDays);
                 while (matches.moveToNext()) tenantFilterIds.add(matches.getLong(0));
@@ -921,59 +1243,167 @@ public class MainActivity extends AppCompatActivity {
                 showTenants();
             });
         }
-        Button add = new Button(this);
-        add.setText("Thêm người thuê");
-        content.addView(add);
-        add.setOnClickListener(v -> showAddTenant());
+
+        if (tenantFilterIds != null) {
+            Button clearFilter = new Button(this);
+            clearFilter.setText("Bỏ lọc cảnh báo");
+            clearFilter.setAllCaps(false);
+            clearFilter.setTextColor(0xFF078F83);
+            clearFilter.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+            content.addView(clearFilter);
+            clearFilter.setOnClickListener(v -> {
+                tenantFilterIds = null;
+                showTenants();
+            });
+        }
+
+        LinearLayout filters = new LinearLayout(this);
+        filters.setOrientation(LinearLayout.HORIZONTAL);
+        filters.setGravity(Gravity.CENTER_VERTICAL);
+        addTenantFilterChip(filters, "Đang ở");
+        addTenantFilterChip(filters, "Đã trả phòng");
+        addTenantFilterChip(filters, "Tất cả");
+        LinearLayout.LayoutParams filtersParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        filtersParams.bottomMargin = dp(10);
+        content.addView(filters, filtersParams);
+
         Cursor cursor = database.tenants(tenantStatusFilter);
         boolean found = false;
         while (cursor.moveToNext()) {
             long tenantId = cursor.getLong(9);
             if (tenantFilterIds != null && !tenantFilterIds.contains(tenantId)) continue;
             found = true;
-            TextView row = new TextView(this);
-            row.setText(cursor.getString(0) + "\n" + cursor.getString(2)
-                    + "\nĐiện thoại: " + (cursor.getString(1) == null ? "" : cursor.getString(1))
-                    + "\nHợp đồng đến: " + cursor.getString(4)
-                    + (cursor.getInt(6) == 1 && !contractAlertLabel(cursor.getString(4)).isEmpty() ? "\n" + contractAlertLabel(cursor.getString(4)) : "")
-                    + "\nTiền cọc: " + formatMoney(cursor.getLong(5))
-                    + "\nTrạng thái thuê: " + (cursor.getInt(6) == 1 ? "Đang thuê" : "Đã trả phòng")
-                    + "\nCư trú: " + (cursor.getInt(7) == 1 ? "Đã đăng ký" : "Chưa đăng ký")
-                    + (cursor.getString(8) != null ? "\nNgày đăng ký: " + cursor.getString(8) : "")
-                    + (cursor.getInt(6) == 1 && cursor.getInt(7) == 0 && !residenceAlertLabel(cursor.getString(3)).isEmpty() ? "\n" + residenceAlertLabel(cursor.getString(3)) : ""));
-            row.setTextSize(16);
-            row.setPadding(dp(16), dp(14), dp(16), dp(14));
-            styleListCard(row);
             long tenantDeposit = cursor.getLong(5);
             long tenantRoomId = cursor.getLong(10);
             String tenantName = cursor.getString(0);
             String tenantPhone = cursor.getString(1);
+            String tenantRoom = cursor.getString(2);
             String tenantContractEnd = cursor.getString(4);
-            Button editTenant = new Button(this);
-            editTenant.setText("Sửa hồ sơ");
-            content.addView(editTenant);
-            editTenant.setOnClickListener(v -> showEditTenant(tenantId, tenantName, tenantPhone,
-                    tenantContractEnd, tenantDeposit));
-            if (cursor.getInt(6) == 1) {
-                if (cursor.getInt(7) == 0) {
-                    Button residence = new Button(this);
-                    residence.setText("Đánh dấu đã đăng ký cư trú");
-                    content.addView(residence);
-                    residence.setOnClickListener(v -> showRegisterResidence(tenantId));
-                }
-                Button extend = new Button(this);
-                extend.setText("Gia hạn hợp đồng");
-                content.addView(extend);
-                extend.setOnClickListener(v -> showExtendContract(tenantId, tenantContractEnd));
+            String tenantGender = cursor.getString(11) == null
+                    ? "Chưa cập nhật" : cursor.getString(11);
+            boolean renting = cursor.getInt(6) == 1;
+            boolean residenceRegistered = cursor.getInt(7) == 1;
+
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setPadding(dp(16), dp(14), dp(16), dp(10));
+            android.graphics.drawable.GradientDrawable cardBg = new android.graphics.drawable.GradientDrawable();
+            cardBg.setColor(0xFFFFFFFF);
+            cardBg.setCornerRadius(dp(22));
+            card.setBackground(cardBg);
+            card.setElevation(dp(3));
+
+            LinearLayout profileRow = new LinearLayout(this);
+            profileRow.setGravity(Gravity.CENTER_VERTICAL);
+            android.view.View avatar = createTenantAvatar(tenantGender);
+            avatar.setContentDescription("Ảnh minh họa người thuê " + tenantName
+                    + ", giới tính " + tenantGender);
+            profileRow.addView(avatar, new LinearLayout.LayoutParams(dp(62), dp(62)));
+            LinearLayout profileDetails = new LinearLayout(this);
+            profileDetails.setOrientation(LinearLayout.VERTICAL);
+            profileDetails.setPadding(dp(10), 0, 0, 0);
+            profileRow.addView(profileDetails, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
+            LinearLayout nameRow = new LinearLayout(this);
+            nameRow.setGravity(Gravity.CENTER_VERTICAL);
+            TextView name = new TextView(this);
+            name.setText(tenantName);
+            name.setTextSize(20);
+            name.setTypeface(null, android.graphics.Typeface.BOLD);
+            name.setTextColor(0xFF252525);
+            name.setMaxLines(1);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            nameRow.addView(name, new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
+            String contractAlert = renting ? contractAlertLabel(tenantContractEnd) : "";
+            String mainStatus;
+            int mainTextColor;
+            int mainBgColor;
+            if (!contractAlert.isEmpty()) {
+                mainStatus = contractAlert;
+                mainTextColor = 0xFFE45A00;
+                mainBgColor = 0xFFFFF0DA;
+            } else if (renting && !residenceRegistered) {
+                mainStatus = "Chưa đăng ký cư trú";
+                mainTextColor = 0xFF7B2AA6;
+                mainBgColor = 0xFFF4E5F7;
+            } else if (renting) {
+                mainStatus = "Đang ở";
+                mainTextColor = 0xFF2F7D3A;
+                mainBgColor = 0xFFE7F4E8;
+            } else {
+                mainStatus = "Đã trả phòng";
+                mainTextColor = 0xFF637083;
+                mainBgColor = 0xFFEDF0F3;
             }
-            if (cursor.getInt(6) == 1) {
-                Button checkout = new Button(this);
-                checkout.setText("Trả phòng");
-                content.addView(checkout);
+            TextView status = tenantStatusBadge(mainStatus, mainTextColor, mainBgColor);
+            if (renting && !residenceRegistered) {
+                status.setOnClickListener(v -> showRegisterResidence(tenantId));
+                status.setContentDescription("Chạm để đánh dấu đã đăng ký cư trú");
+            }
+            nameRow.addView(status);
+            profileDetails.addView(nameRow);
+
+            TextView roomPhone = new TextView(this);
+            roomPhone.setText(tenantRoom + " · " + (tenantPhone == null ? "" : tenantPhone)
+                    + " · " + tenantGender);
+            roomPhone.setTextSize(15);
+            roomPhone.setTextColor(0xFF737373);
+            roomPhone.setSingleLine(true);
+            roomPhone.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            profileDetails.addView(roomPhone);
+
+            TextView contractDeposit = new TextView(this);
+            contractDeposit.setText("Hợp đồng đến " + tenantContractEnd + " · Cọc " + formatMoney(tenantDeposit));
+            contractDeposit.setTextSize(15);
+            contractDeposit.setTextColor(0xFF737373);
+            contractDeposit.setSingleLine(true);
+            contractDeposit.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            profileDetails.addView(contractDeposit);
+
+            if (renting && (residenceRegistered || !contractAlert.isEmpty())) {
+                String residenceText = residenceRegistered
+                        ? "✓  Đã đăng ký cư trú" : "★  Chưa đăng ký cư trú";
+                int residenceTextColor = residenceRegistered ? 0xFF347C3C : 0xFF7B2AA6;
+                int residenceBgColor = residenceRegistered ? 0xFFE7F4E8 : 0xFFF4E5F7;
+                TextView residenceBadge = tenantStatusBadge(
+                        residenceText, residenceTextColor, residenceBgColor);
+                LinearLayout.LayoutParams residenceParams = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                residenceParams.topMargin = dp(5);
+                profileDetails.addView(residenceBadge, residenceParams);
+            }
+            card.addView(profileRow);
+
+            LinearLayout actions = new LinearLayout(this);
+            actions.setGravity(Gravity.CENTER_VERTICAL);
+            actions.setPadding(dp(3), 0, dp(3), 0);
+            android.graphics.drawable.GradientDrawable actionBarBg =
+                    new android.graphics.drawable.GradientDrawable();
+            actionBarBg.setColor(0xFFFFFFFF);
+            actionBarBg.setCornerRadius(dp(18));
+            actionBarBg.setStroke(dp(1), 0xFFE4EDF0);
+            actions.setBackground(actionBarBg);
+
+            Button editTenant = tenantActionButton("Sửa hồ sơ", 0xFF078F83);
+            editTenant.setOnClickListener(v -> showEditTenant(tenantId, tenantName, tenantPhone,
+                    tenantContractEnd, tenantDeposit, tenantGender));
+            actions.addView(editTenant, new LinearLayout.LayoutParams(0, dp(38), 1f));
+
+            if (renting) {
+                actions.addView(tenantActionDivider(), new LinearLayout.LayoutParams(dp(1), dp(20)));
+                Button extend = tenantActionButton("Gia hạn", 0xFF1686D2);
+                extend.setOnClickListener(v -> showExtendContract(tenantId, tenantContractEnd));
+                actions.addView(extend, new LinearLayout.LayoutParams(0, dp(38), 1f));
+                actions.addView(tenantActionDivider(), new LinearLayout.LayoutParams(dp(1), dp(20)));
+
+                Button checkout = tenantActionButton("Trả phòng", 0xFFE34545);
                 checkout.setOnClickListener(v -> {
-                    long depositAmount = tenantDeposit;
                     boolean unpaid = database.hasUnpaidInvoices(tenantRoomId);
-                    String message = "Tiền cọc cần hoàn lại: " + formatMoney(depositAmount)
+                    String message = "Tiền cọc cần hoàn lại: " + formatMoney(tenantDeposit)
                             + (unpaid ? "\nCảnh báo: phòng còn hóa đơn chưa thu." : "");
                     new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Xác nhận trả phòng")
                             .setMessage(message).setNegativeButton("Hủy", null)
@@ -982,10 +1412,10 @@ public class MainActivity extends AppCompatActivity {
                                 showTenants();
                             }).show();
                 });
+                actions.addView(checkout, new LinearLayout.LayoutParams(0, dp(38), 1f));
             } else {
-                Button delete = new Button(this);
-                delete.setText("Xóa người thuê");
-                content.addView(delete);
+                actions.addView(tenantActionDivider(), new LinearLayout.LayoutParams(dp(1), dp(20)));
+                Button delete = tenantActionButton("Xóa hồ sơ", 0xFFE34545);
                 delete.setOnClickListener(v -> new androidx.appcompat.app.AlertDialog.Builder(this)
                         .setTitle("Xóa hồ sơ người thuê")
                         .setMessage("Hóa đơn của phòng vẫn được giữ lại.")
@@ -994,13 +1424,223 @@ public class MainActivity extends AppCompatActivity {
                             database.deleteTenant(tenantId);
                             showTenants();
                         }).show());
+                actions.addView(delete, new LinearLayout.LayoutParams(0, dp(38), 1f));
             }
-        }
-        if (tenantFilterIds != null && !found) {
-            addMessage("Không có người thuê phù hợp với cảnh báo.");
+            LinearLayout.LayoutParams actionsParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(40));
+            actionsParams.topMargin = dp(8);
+            card.addView(actions, actionsParams);
+
+            LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            cardParams.bottomMargin = dp(10);
+            content.addView(card, cardParams);
         }
         cursor.close();
-        if (!found) addMessage("Chưa có người thuê.");
+        if (!found) {
+            addMessage(tenantFilterIds != null
+                    ? "Không có người thuê phù hợp với cảnh báo."
+                    : "Chưa có người thuê.");
+        }
+
+        Button add = new Button(this);
+        add.setText("+");
+        add.setTextSize(32);
+        add.setTextColor(0xFFFFFFFF);
+        add.setAllCaps(false);
+        add.setGravity(Gravity.CENTER);
+        add.setPadding(0, 0, 0, dp(4));
+        android.graphics.drawable.GradientDrawable addBg = new android.graphics.drawable.GradientDrawable();
+        addBg.setColor(0xFFFF8700);
+        addBg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        add.setBackground(addBg);
+        add.setElevation(dp(5));
+        add.setContentDescription("Thêm người thuê");
+        LinearLayout addRow = new LinearLayout(this);
+        addRow.setGravity(Gravity.END);
+        addRow.addView(add, new LinearLayout.LayoutParams(dp(62), dp(62)));
+        LinearLayout.LayoutParams addRowParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        addRowParams.topMargin = dp(4);
+        addRowParams.bottomMargin = dp(6);
+        content.addView(addRow, addRowParams);
+        add.setOnClickListener(v -> showAddTenant());
+    }
+
+    private android.view.View createTenantAvatar(String gender) {
+        boolean female = "Nữ".equals(gender);
+        boolean male = "Nam".equals(gender);
+        int shirtColor = female ? 0xFFE9799B : male ? 0xFF319AC2 : 0xFF7C98A0;
+        int hairColor = female ? 0xFF56372F : 0xFF302A2A;
+        int skinColor = 0xFFF3C5A6;
+
+        return new android.view.View(this) {
+            private final android.graphics.Paint paint =
+                    new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+            @Override
+            protected void onDraw(android.graphics.Canvas canvas) {
+                super.onDraw(canvas);
+                float size = Math.min(getWidth(), getHeight());
+                float scale = size / 48f;
+                canvas.save();
+                canvas.translate((getWidth() - size) / 2f, (getHeight() - size) / 2f);
+                canvas.scale(scale, scale);
+
+                android.graphics.Path clip = new android.graphics.Path();
+                clip.addCircle(24, 24, 23.5f, android.graphics.Path.Direction.CW);
+                canvas.clipPath(clip);
+
+                paint.setStyle(android.graphics.Paint.Style.FILL);
+                paint.setColor(0xFFD2F2EB);
+                canvas.drawCircle(24, 24, 24, paint);
+
+                paint.setColor(shirtColor);
+                android.graphics.Path shoulders = new android.graphics.Path();
+                shoulders.moveTo(5, 49);
+                shoulders.lineTo(8, 41);
+                shoulders.quadTo(12, 34, 20, 33);
+                shoulders.lineTo(28, 33);
+                shoulders.quadTo(36, 35, 40, 42);
+                shoulders.lineTo(43, 49);
+                shoulders.close();
+                canvas.drawPath(shoulders, paint);
+
+                paint.setColor(skinColor);
+                canvas.drawRoundRect(20, 27, 28, 37, 3, 3, paint);
+                canvas.drawCircle(15, 20, 2.5f, paint);
+                canvas.drawCircle(33, 20, 2.5f, paint);
+
+                paint.setColor(hairColor);
+                if (female) {
+                    android.graphics.Path longHair = new android.graphics.Path();
+                    longHair.moveTo(14, 21);
+                    longHair.quadTo(10, 7, 23, 7);
+                    longHair.quadTo(37, 7, 35, 22);
+                    longHair.lineTo(35, 32);
+                    longHair.quadTo(33, 37, 30, 32);
+                    longHair.lineTo(30, 19);
+                    longHair.lineTo(18, 19);
+                    longHair.lineTo(18, 32);
+                    longHair.quadTo(15, 37, 13, 32);
+                    longHair.close();
+                    canvas.drawPath(longHair, paint);
+                } else {
+                    android.graphics.Path shortHair = new android.graphics.Path();
+                    shortHair.moveTo(15, 19);
+                    shortHair.quadTo(13, 9, 23, 8);
+                    shortHair.quadTo(33, 8, 34, 18);
+                    shortHair.quadTo(29, 17, 25, 13);
+                    shortHair.quadTo(21, 18, 15, 19);
+                    shortHair.close();
+                    canvas.drawPath(shortHair, paint);
+                }
+
+                paint.setColor(skinColor);
+                canvas.drawCircle(24, 20, 9, paint);
+
+                paint.setColor(hairColor);
+                android.graphics.Path fringe = new android.graphics.Path();
+                if (female) {
+                    fringe.moveTo(15, 18);
+                    fringe.quadTo(17, 9, 24, 10);
+                    fringe.quadTo(31, 9, 33, 18);
+                    fringe.quadTo(28, 16, 25, 13);
+                    fringe.quadTo(21, 17, 15, 18);
+                } else {
+                    fringe.moveTo(15, 17);
+                    fringe.quadTo(17, 10, 23, 10);
+                    fringe.quadTo(29, 10, 33, 17);
+                    fringe.quadTo(28, 16, 25, 13);
+                    fringe.quadTo(21, 17, 15, 17);
+                }
+                fringe.close();
+                canvas.drawPath(fringe, paint);
+
+                paint.setColor(0xFF493A35);
+                canvas.drawCircle(21, 21, 0.8f, paint);
+                canvas.drawCircle(27, 21, 0.8f, paint);
+
+                paint.setColor(0xFFB96D63);
+                paint.setStyle(android.graphics.Paint.Style.STROKE);
+                paint.setStrokeWidth(0.8f);
+                paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                android.graphics.Path smile = new android.graphics.Path();
+                smile.moveTo(22, 25);
+                smile.quadTo(24, 27, 26, 25);
+                canvas.drawPath(smile, paint);
+                paint.setStyle(android.graphics.Paint.Style.FILL);
+
+                canvas.restore();
+            }
+        };
+    }
+
+    private void addTenantFilterChip(LinearLayout row, String label) {
+        boolean selected = label.equals(tenantStatusFilter);
+        Button chip = new Button(this);
+        chip.setText(label);
+        chip.setAllCaps(false);
+        chip.setTextSize(14);
+        chip.setTypeface(null, android.graphics.Typeface.BOLD);
+        chip.setTextColor(selected ? 0xFF075F59 : 0xFF333333);
+        chip.setMinHeight(dp(44));
+        chip.setMinimumHeight(dp(44));
+        chip.setPadding(dp(10), 0, dp(10), 0);
+        android.graphics.drawable.GradientDrawable background =
+                new android.graphics.drawable.GradientDrawable();
+        background.setColor(selected ? 0xFFB8E6E0 : 0xFFFFFFFF);
+        background.setCornerRadius(dp(16));
+        if (!selected) background.setStroke(dp(1), 0xFFB9C7CC);
+        chip.setBackground(background);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(44));
+        params.rightMargin = dp(8);
+        row.addView(chip, params);
+        chip.setOnClickListener(v -> {
+            if (!label.equals(tenantStatusFilter)) {
+                tenantStatusFilter = label;
+                showTenants();
+            }
+        });
+    }
+
+    private TextView tenantStatusBadge(String text, int foreground, int backgroundColor) {
+        TextView badge = new TextView(this);
+        badge.setText(text);
+        badge.setTextSize(13);
+        badge.setTypeface(null, android.graphics.Typeface.BOLD);
+        badge.setTextColor(foreground);
+        badge.setSingleLine(true);
+        badge.setPadding(dp(10), dp(5), dp(10), dp(5));
+        android.graphics.drawable.GradientDrawable background =
+                new android.graphics.drawable.GradientDrawable();
+        background.setColor(backgroundColor);
+        background.setCornerRadius(dp(20));
+        badge.setBackground(background);
+        return badge;
+    }
+
+    private Button tenantActionButton(String label, int color) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setAllCaps(false);
+        button.setTextSize(12);
+        button.setTypeface(null, android.graphics.Typeface.BOLD);
+        button.setTextColor(color);
+        button.setMinWidth(0);
+        button.setMinimumWidth(0);
+        button.setMinHeight(0);
+        button.setMinimumHeight(0);
+        button.setPadding(dp(2), 0, dp(2), 0);
+        button.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        return button;
+    }
+
+    private android.view.View tenantActionDivider() {
+        android.view.View divider = new android.view.View(this);
+        divider.setBackgroundColor(0xFFBFD7DB);
+        return divider;
     }
 
     private void showRegisterResidence(long tenantId) {
@@ -1072,7 +1712,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showEditTenant(long tenantId, String currentName, String currentPhone,
-                                String currentEnd, long currentDeposit) {
+                                String currentEnd, long currentDeposit, String currentGender) {
         LinearLayout form = new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
         form.setPadding(dp(20), dp(8), dp(20), 0);
@@ -1081,10 +1721,25 @@ public class MainActivity extends AppCompatActivity {
         EditText phone = textField("Số điện thoại");
         phone.setText(currentPhone == null ? "" : currentPhone);
         phone.setInputType(InputType.TYPE_CLASS_PHONE);
+        TextView genderLabel = new TextView(this);
+        genderLabel.setText("Giới tính");
+        genderLabel.setTextSize(14);
+        genderLabel.setTextColor(0xFF626B78);
+        Spinner gender = new Spinner(this);
+        String[] genderOptions = {"Nam", "Nữ", "Chưa cập nhật"};
+        gender.setAdapter(new ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_dropdown_item, genderOptions));
+        int genderSelection = java.util.Arrays.asList(genderOptions).indexOf(currentGender);
+        gender.setSelection(genderSelection >= 0 ? genderSelection : 2);
         EditText end = textField("Ngày hết hạn hợp đồng (yyyy-MM-dd)");
         end.setText(currentEnd == null ? "" : currentEnd);
         EditText deposit = numericField("Tiền đặt cọc", String.valueOf(currentDeposit));
-        form.addView(name); form.addView(phone); form.addView(end); form.addView(deposit);
+        form.addView(name);
+        form.addView(phone);
+        form.addView(genderLabel);
+        form.addView(gender);
+        form.addView(end);
+        form.addView(deposit);
         new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Sửa hồ sơ người thuê")
                 .setView(form).setNegativeButton("Hủy", null)
                 .setPositiveButton("Lưu", (dialog, which) -> {
@@ -1094,7 +1749,8 @@ public class MainActivity extends AppCompatActivity {
                         long amount = Long.parseLong(deposit.getText().toString().trim());
                         if (tenantName.isEmpty() || !isValidDate(contractEnd)
                                 || amount < 0 || !database.updateTenant(tenantId, tenantName,
-                                phone.getText().toString().trim(), contractEnd, amount)) {
+                                phone.getText().toString().trim(), contractEnd, amount,
+                                genderOptions[gender.getSelectedItemPosition()])) {
                             Toast.makeText(this, "Kiểm tra họ tên, ngày hợp đồng và tiền cọc.", Toast.LENGTH_SHORT).show();
                             return;
                         }
@@ -1143,6 +1799,16 @@ public class MainActivity extends AppCompatActivity {
         EditText phone = textField("Số điện thoại");
         phone.setInputType(InputType.TYPE_CLASS_PHONE);
         form.addView(phone);
+        TextView genderLabel = new TextView(this);
+        genderLabel.setText("Giới tính");
+        genderLabel.setTextSize(14);
+        genderLabel.setTextColor(0xFF626B78);
+        form.addView(genderLabel);
+        Spinner gender = new Spinner(this);
+        String[] genderOptions = {"Nam", "Nữ"};
+        gender.setAdapter(new ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_dropdown_item, genderOptions));
+        form.addView(gender);
         Spinner room = new Spinner(this);
         room.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, roomNames));
         form.addView(room);
@@ -1191,7 +1857,8 @@ public class MainActivity extends AppCompatActivity {
                         }
                         if (amount < 0 || database.addTenant(tenantName, phone.getText().toString().trim(),
                                 roomIds.get(room.getSelectedItemPosition()), startDate, endDate, amount,
-                                registered, registeredDate) == -1) {
+                                registered, registeredDate,
+                                genderOptions[gender.getSelectedItemPosition()]) == -1) {
                             Toast.makeText(this, "Không lưu được người thuê hoặc tiền cọc không hợp lệ.", Toast.LENGTH_SHORT).show();
                             return;
                         }
@@ -1395,8 +2062,9 @@ public class MainActivity extends AppCompatActivity {
     private void addTitle(String text) {
         TextView title = new TextView(this);
         title.setText(text);
-        title.setTextSize(24);
-        title.setTextColor(0xFF00796B);
+        title.setTextSize(25);
+        title.setTypeface(null, android.graphics.Typeface.BOLD);
+        title.setTextColor(0xFF20283A);
         title.setGravity(Gravity.CENTER);
         title.setPadding(0, dp(12), 0, dp(16));
         content.addView(title);
@@ -1413,7 +2081,8 @@ public class MainActivity extends AppCompatActivity {
     private void styleListCard(TextView card) {
         android.graphics.drawable.GradientDrawable background = new android.graphics.drawable.GradientDrawable();
         background.setColor(0xFFFFFFFF);
-        background.setCornerRadius(dp(14));
+        background.setCornerRadius(dp(22));
+        card.setElevation(dp(3));
         card.setBackground(background);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
