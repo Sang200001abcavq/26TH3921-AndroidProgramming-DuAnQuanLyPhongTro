@@ -49,10 +49,10 @@ final class RevenueChartView extends View {
         for (int i = 0; i < values.length; i++) {
             float barHeight = chartHeight * values[i] / max;
             float center = left + slotWidth * (i + 0.5f);
-            paint.setColor(0xFF2563EB);
+            paint.setColor(0xFF00796B);
             canvas.drawRoundRect(new RectF(center - slotWidth * .28f, bottom - barHeight,
                     center + slotWidth * .28f, bottom), 4 * density, 4 * density, paint);
-            paint.setColor(0xFF475569);
+            paint.setColor(0xFF616161);
             paint.setTextAlign(Paint.Align.CENTER);
             canvas.drawText(labels[i], center, getHeight() - 10 * density, paint);
         }

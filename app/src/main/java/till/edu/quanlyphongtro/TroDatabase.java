@@ -329,14 +329,14 @@ public class TroDatabase extends SQLiteOpenHelper {
 
     public Cursor tenantAlertCounts(int contractDays, int residenceDays) {
         return getReadableDatabase().rawQuery(
-                "SELECT SUM(CASE WHEN is_renting=1 AND julianday(contract_end)-julianday(date('now')) BETWEEN 0 AND ? THEN 1 ELSE 0 END), "
+                "SELECT SUM(CASE WHEN is_renting=1 AND julianday(contract_end)-julianday(date('now')) <= ? THEN 1 ELSE 0 END), "
                         + "SUM(CASE WHEN is_renting=1 AND residence_registered=0 AND julianday(date('now'))-julianday(move_in)>=? THEN 1 ELSE 0 END) FROM tenants",
                 new String[]{String.valueOf(contractDays), String.valueOf(residenceDays)});
     }
 
     public Cursor tenantsNeedingAttention(int contractDays, int residenceDays) {
         return getReadableDatabase().rawQuery(
-                "SELECT _id FROM tenants WHERE is_renting=1 AND ((julianday(contract_end)-julianday(date('now')) BETWEEN 0 AND ?) "
+                "SELECT _id FROM tenants WHERE is_renting=1 AND ((julianday(contract_end)-julianday(date('now')) <= ?) "
                         + "OR (residence_registered=0 AND julianday(date('now'))-julianday(move_in)>=?))",
                 new String[]{String.valueOf(contractDays), String.valueOf(residenceDays)});
     }
@@ -549,9 +549,20 @@ public class TroDatabase extends SQLiteOpenHelper {
 
     public boolean deleteRoom(long id) {
         SQLiteDatabase db = getWritableDatabase();
-        Cursor linked = db.rawQuery("SELECT (SELECT COUNT(*) FROM tenants WHERE room_id=?) + (SELECT COUNT(*) FROM invoices WHERE room_id=?)", new String[]{String.valueOf(id), String.valueOf(id)});
-        boolean hasHistory = linked.moveToFirst() && linked.getInt(0) > 0;
-        linked.close();
-        return !hasHistory && db.delete("rooms", "_id=?", new String[]{String.valueOf(id)}) > 0;
+        db.beginTransaction();
+        try {
+            Cursor tenants = db.rawQuery("SELECT COUNT(*) FROM tenants WHERE room_id=?",
+                    new String[]{String.valueOf(id)});
+            boolean hasTenantHistory = tenants.moveToFirst() && tenants.getInt(0) > 0;
+            tenants.close();
+            if (hasTenantHistory) return false;
+
+            db.delete("invoices", "room_id=?", new String[]{String.valueOf(id)});
+            boolean deleted = db.delete("rooms", "_id=?", new String[]{String.valueOf(id)}) > 0;
+            if (deleted) db.setTransactionSuccessful();
+            return deleted;
+        } finally {
+            db.endTransaction();
+        }
     }
 }

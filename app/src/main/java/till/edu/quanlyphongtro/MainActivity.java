@@ -70,7 +70,7 @@ public class MainActivity extends AppCompatActivity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(0xFFF5F5F5);
+        root.setBackgroundColor(0xFFE0F2F1);
         setContentView(root);
         ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
@@ -90,7 +90,7 @@ public class MainActivity extends AppCompatActivity {
         TextView toolbarTitle = new TextView(this);
         toolbarTitle.setText("Quản lý nhà trọ");
         toolbarTitle.setTextSize(20);
-        toolbarTitle.setTextColor(0xFF172554);
+        toolbarTitle.setTextColor(0xFF00796B);
         toolbar.addView(toolbarTitle);
         root.addView(toolbar);
         menuButton.setOnClickListener(v -> showNavigationMenu(menuButton));
@@ -149,7 +149,7 @@ public class MainActivity extends AppCompatActivity {
         monthLabel.setText("Tháng " + (now.get(java.util.Calendar.MONTH) + 1)
                 + "/" + now.get(java.util.Calendar.YEAR));
         monthLabel.setTextSize(14);
-        monthLabel.setTextColor(0xFF64748B);
+        monthLabel.setTextColor(0xFF616161);
         monthLabel.setGravity(Gravity.CENTER);
         content.addView(monthLabel);
         Cursor summary = database.summary(now.get(java.util.Calendar.MONTH) + 1,
@@ -196,12 +196,12 @@ public class MainActivity extends AppCompatActivity {
         TextView label = new TextView(this);
         label.setText(title);
         label.setTextSize(13);
-        label.setTextColor(0xFF64748B);
+        label.setTextColor(0xFF616161);
         TextView amount = new TextView(this);
         amount.setText(value);
         amount.setTextSize(19);
         amount.setTypeface(null, android.graphics.Typeface.BOLD);
-        amount.setTextColor(0xFF172554);
+        amount.setTextColor(0xFF004D40);
         LinearLayout.LayoutParams amountParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         amountParams.topMargin = dp(4);
@@ -250,7 +250,7 @@ public class MainActivity extends AppCompatActivity {
         heading.setText(title);
         heading.setTextSize(17);
         heading.setTypeface(null, android.graphics.Typeface.BOLD);
-        heading.setTextColor(0xFF172554);
+        heading.setTextColor(0xFF00796B);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         params.setMargins(dp(4), dp(20), 0, dp(4));
@@ -272,12 +272,12 @@ public class MainActivity extends AppCompatActivity {
             room.setText(invoices.getString(1) + " · " + invoices.getInt(2) + "/" + invoices.getInt(3));
             room.setTextSize(15);
             room.setTypeface(null, android.graphics.Typeface.BOLD);
-            room.setTextColor(0xFF172554);
+            room.setTextColor(0xFF212121);
             TextView status = new TextView(this);
             status.setText((invoices.getInt(7) == 1 ? "Đã thu" : "Chưa thu")
                     + "  ·  " + formatMoney(invoices.getLong(6)));
             status.setTextSize(14);
-            status.setTextColor(invoices.getInt(7) == 1 ? 0xFF15803D : 0xFFB45309);
+            status.setTextColor(invoices.getInt(7) == 1 ? 0xFF2E7D32 : 0xFFE65100);
             card.addView(room);
             card.addView(status);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
@@ -435,7 +435,7 @@ public class MainActivity extends AppCompatActivity {
         TextView item = new TextView(this);
         item.setText(label + "\n" + value);
         item.setTextSize(18);
-        item.setTextColor(0xFF172554);
+        item.setTextColor(0xFF00796B);
         item.setPadding(dp(16), dp(14), dp(16), dp(14));
         item.setBackgroundColor(0xFFFFFFFF);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
@@ -488,7 +488,7 @@ public class MainActivity extends AppCompatActivity {
                     + " đ\n" + (cursor.getInt(4) == 1 ? "Đang thuê" : "Còn trống")
                     + (cursor.getString(3) == null || cursor.getString(3).isEmpty() ? "" : "\n" + cursor.getString(3)));
             row.setTextSize(16);
-            row.setTextColor(0xFF222222);
+        row.setTextColor(cursor.getInt(4) == 1 ? 0xFF2E7D32 : 0xFF1565C0);
             row.setPadding(dp(16), dp(14), dp(16), dp(14));
             styleListCard(row);
             long roomId = cursor.getLong(0);
@@ -517,11 +517,11 @@ public class MainActivity extends AppCompatActivity {
             editRoom.setOnClickListener(v -> showEditRoom(roomId, roomName, roomRent, roomNote));
             deleteRoom.setOnClickListener(v -> new androidx.appcompat.app.AlertDialog.Builder(this)
                     .setTitle("Xóa phòng")
-                    .setMessage("Chỉ xóa được phòng chưa có người thuê hoặc hóa đơn.")
+                    .setMessage("Xóa phòng sẽ xóa cả hóa đơn của phòng. Phòng có hồ sơ người thuê sẽ được giữ lại.")
                     .setNegativeButton("Hủy", null)
                     .setPositiveButton("Xóa", (dialog, which) -> {
                         if (!database.deleteRoom(roomId)) {
-                            Toast.makeText(this, "Không thể xóa: phòng có người thuê hoặc hóa đơn.", Toast.LENGTH_LONG).show();
+                            Toast.makeText(this, "Không thể xóa phòng còn hồ sơ người thuê.", Toast.LENGTH_LONG).show();
                         }
                         showRooms();
                     }).show());
@@ -564,9 +564,14 @@ public class MainActivity extends AppCompatActivity {
         } while (invoices.moveToNext());
         invoices.close();
         Button openInvoices = new Button(this);
-        openInvoices.setText("Mở hóa đơn");
+        openInvoices.setText("Xem hóa đơn của phòng này");
         content.addView(openInvoices);
-        openInvoices.setOnClickListener(v -> showInvoices());
+        openInvoices.setOnClickListener(v -> {
+            invoiceRoomFilter = roomName;
+            invoiceMonthFilter = "Tất cả";
+            invoiceStatusFilter = "Tất cả";
+            showInvoices();
+        });
         Button back = new Button(this);
         back.setText("Quay lại danh sách phòng");
         content.addView(back);
@@ -622,6 +627,8 @@ public class MainActivity extends AppCompatActivity {
         while (cursor.moveToNext()) {
             found = true;
             long invoiceId = cursor.getLong(0);
+            int invoiceMonth = cursor.getInt(2);
+            int invoiceYear = cursor.getInt(3);
             long invoiceElectricityOld = cursor.getLong(8);
             long invoiceElectricityNew = cursor.getLong(9);
             long invoiceWaterOld = cursor.getLong(10);
@@ -650,6 +657,11 @@ public class MainActivity extends AppCompatActivity {
             row.setTextSize(16);
             row.setPadding(dp(16), dp(14), dp(16), dp(14));
             styleListCard(row);
+            row.setOnClickListener(v -> new androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setTitle("Hóa đơn " + invoiceMonth + "/" + invoiceYear)
+                    .setMessage(row.getText())
+                    .setPositiveButton("Đóng", null)
+                    .show());
             Button share = new Button(this);
             share.setText("Chia sẻ hóa đơn");
             content.addView(share);
@@ -887,8 +899,8 @@ public class MainActivity extends AppCompatActivity {
             content.addView(clearFilter);
             clearFilter.setOnClickListener(v -> { tenantFilterIds = null; showTenants(); });
         }
-        int contractDays = getPreferences(MODE_PRIVATE).getInt("contract_notice_days", 10);
-        int residenceDays = getPreferences(MODE_PRIVATE).getInt("residence_notice_days", 7);
+        int contractDays = reminderSetting(5, 10);
+        int residenceDays = reminderSetting(6, 7);
         Cursor alertCounts = database.tenantAlertCounts(contractDays, residenceDays);
         int expiring = 0, residenceAlerts = 0;
         if (alertCounts.moveToFirst()) {
@@ -999,7 +1011,7 @@ public class MainActivity extends AppCompatActivity {
                 .setView(date).setNegativeButton("Hủy", null)
                 .setPositiveButton("Lưu", (dialog, which) -> {
                     String value = date.getText().toString().trim();
-                    if (!value.matches("\\d{4}-\\d{2}-\\d{2}")) {
+                    if (!isValidDate(value)) {
                         Toast.makeText(this, "Nhập ngày theo dạng yyyy-MM-dd.", Toast.LENGTH_SHORT).show();
                         return;
                     }
@@ -1010,7 +1022,7 @@ public class MainActivity extends AppCompatActivity {
 
     private String contractAlertLabel(String endDate) {
         long days = daysFromToday(endDate);
-        int threshold = getPreferences(MODE_PRIVATE).getInt("contract_notice_days", 10);
+        int threshold = reminderSetting(5, 10);
         if (days < 0) return "Quá hạn hợp đồng " + Math.abs(days) + " ngày";
         if (days <= threshold) return "Còn " + days + " ngày";
         return "";
@@ -1018,7 +1030,7 @@ public class MainActivity extends AppCompatActivity {
 
     private String residenceAlertLabel(String moveInDate) {
         long days = daysFromToday(moveInDate);
-        int threshold = getPreferences(MODE_PRIVATE).getInt("residence_notice_days", 7);
+        int threshold = reminderSetting(6, 7);
         return days >= threshold ? "Chưa đăng ký cư trú (" + days + " ngày)" : "";
     }
 
@@ -1037,6 +1049,25 @@ public class MainActivity extends AppCompatActivity {
             return (target.getTimeInMillis() - today.getTimeInMillis()) / 86400000L;
         } catch (java.text.ParseException e) {
             return Long.MAX_VALUE;
+        }
+    }
+
+    private int reminderSetting(int column, int defaultValue) {
+        Cursor settings = database.settings();
+        int value = settings.moveToFirst() ? settings.getInt(column) : defaultValue;
+        settings.close();
+        return value;
+    }
+
+    private boolean isValidDate(String value) {
+        if (value == null || !value.matches("\\d{4}-\\d{2}-\\d{2}")) return false;
+        java.text.SimpleDateFormat format = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US);
+        format.setLenient(false);
+        try {
+            java.util.Date parsed = format.parse(value);
+            return parsed != null && value.equals(format.format(parsed));
+        } catch (java.text.ParseException e) {
+            return false;
         }
     }
 
@@ -1061,7 +1092,7 @@ public class MainActivity extends AppCompatActivity {
                     String contractEnd = end.getText().toString().trim();
                     try {
                         long amount = Long.parseLong(deposit.getText().toString().trim());
-                        if (tenantName.isEmpty() || !contractEnd.matches("\\d{4}-\\d{2}-\\d{2}")
+                        if (tenantName.isEmpty() || !isValidDate(contractEnd)
                                 || amount < 0 || !database.updateTenant(tenantId, tenantName,
                                 phone.getText().toString().trim(), contractEnd, amount)) {
                             Toast.makeText(this, "Kiểm tra họ tên, ngày hợp đồng và tiền cọc.", Toast.LENGTH_SHORT).show();
@@ -1081,7 +1112,7 @@ public class MainActivity extends AppCompatActivity {
                 .setNegativeButton("Hủy", null)
                 .setPositiveButton("Lưu", (dialog, which) -> {
                     String newEnd = end.getText().toString().trim();
-                    if (!newEnd.matches("\\d{4}-\\d{2}-\\d{2}")
+                    if (!isValidDate(newEnd)
                             || (currentEnd != null && newEnd.compareTo(currentEnd) <= 0)) {
                         Toast.makeText(this, "Ngày mới phải sau ngày hết hạn hiện tại.", Toast.LENGTH_SHORT).show();
                         return;
@@ -1145,8 +1176,8 @@ public class MainActivity extends AppCompatActivity {
                     String tenantName = name.getText().toString().trim();
                     String startDate = moveIn.getText().toString().trim();
                     String endDate = contractEnd.getText().toString().trim();
-                    if (tenantName.isEmpty() || !startDate.matches("\\d{4}-\\d{2}-\\d{2}")
-                            || !endDate.matches("\\d{4}-\\d{2}-\\d{2}") || endDate.compareTo(startDate) < 0) {
+                    if (tenantName.isEmpty() || !isValidDate(startDate)
+                            || !isValidDate(endDate) || endDate.compareTo(startDate) < 0) {
                         Toast.makeText(this, "Nhập họ tên và ngày hợp đồng đúng dạng yyyy-MM-dd.", Toast.LENGTH_SHORT).show();
                         return;
                     }
@@ -1154,7 +1185,7 @@ public class MainActivity extends AppCompatActivity {
                         long amount = deposit.getText().length() == 0 ? 0 : Long.parseLong(deposit.getText().toString());
                         boolean registered = residenceStatus.getSelectedItemPosition() == 1;
                         String registeredDate = residenceDate.getText().toString().trim();
-                        if (registered && !registeredDate.matches("\\d{4}-\\d{2}-\\d{2}")) {
+                        if (registered && !isValidDate(registeredDate)) {
                             Toast.makeText(this, "Nhập ngày đăng ký theo dạng yyyy-MM-dd.", Toast.LENGTH_SHORT).show();
                             return;
                         }
@@ -1365,7 +1396,7 @@ public class MainActivity extends AppCompatActivity {
         TextView title = new TextView(this);
         title.setText(text);
         title.setTextSize(24);
-        title.setTextColor(0xFF172554);
+        title.setTextColor(0xFF00796B);
         title.setGravity(Gravity.CENTER);
         title.setPadding(0, dp(12), 0, dp(16));
         content.addView(title);
@@ -1394,7 +1425,7 @@ public class MainActivity extends AppCompatActivity {
         TextView caption = new TextView(this);
         caption.setText(label);
         caption.setTextSize(14);
-        caption.setTextColor(0xFF333333);
+        caption.setTextColor(0xFF616161);
         LinearLayout.LayoutParams captionParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         captionParams.topMargin = dp(8);
@@ -1421,11 +1452,17 @@ public class MainActivity extends AppCompatActivity {
         new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Sửa phòng").setView(form)
                 .setNegativeButton("Hủy", null)
                 .setNeutralButton("Xóa phòng", (dialog, which) -> {
-                    if (!database.deleteRoom(roomId)) {
-                        Toast.makeText(this, "Không thể xóa: phòng đang có người thuê hoặc đã có hóa đơn.",
-                                Toast.LENGTH_LONG).show();
-                    }
-                    showRooms();
+                    new androidx.appcompat.app.AlertDialog.Builder(this)
+                            .setTitle("Xóa phòng và hóa đơn")
+                            .setMessage("Hóa đơn của phòng sẽ bị xóa vĩnh viễn. Tiếp tục?")
+                            .setNegativeButton("Hủy", null)
+                            .setPositiveButton("Xóa", (confirm, confirmWhich) -> {
+                                if (!database.deleteRoom(roomId)) {
+                                    Toast.makeText(this, "Không thể xóa phòng còn hồ sơ người thuê.",
+                                            Toast.LENGTH_LONG).show();
+                                }
+                                showRooms();
+                            }).show();
                 })
                 .setPositiveButton("Lưu", (dialog, which) -> {
                     try {

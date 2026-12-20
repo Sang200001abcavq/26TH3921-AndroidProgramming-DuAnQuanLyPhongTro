@@ -23,4 +23,25 @@ public class ExampleInstrumentedTest {
         Context appContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertEquals("till.edu.quanlyphongtro", appContext.getPackageName());
     }
+
+    @Test
+    public void invoiceCanBeSharedMarkedPaidAndProtectedFromEditing() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        context.deleteDatabase("quan_ly_phong_tro.db");
+        TroDatabase database = new TroDatabase(context);
+        long roomId = database.addRoom("Test room", 2500000, "");
+        long invoiceId = database.addInvoice(roomId, 12, 2026,
+                100, 110, 20, 24, 2500000, 3500, 15000, 20000, 50000, 0, 2945000);
+
+        assertTrue(invoiceId > 0);
+        assertTrue(database.isLatestUnpaidInvoice(invoiceId));
+        assertTrue(database.markInvoicePaid(invoiceId));
+        assertFalse(database.updateInvoice(invoiceId, 100, 120, 20, 25, 0, 3000000));
+        assertTrue(database.unmarkInvoicePaid(invoiceId));
+        assertTrue(database.updateInvoice(invoiceId, 100, 120, 20, 25, 0, 3000000));
+        assertTrue(database.deleteInvoice(invoiceId));
+
+        database.close();
+        context.deleteDatabase("quan_ly_phong_tro.db");
+    }
 }
